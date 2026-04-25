@@ -12,6 +12,7 @@ class PpdbRegistrationRepository extends EloquentRepository
         string $search = '',
         string $institutionId = '',
         string $academicYearId = '',
+        string $status = '',
         int $page = 1,
         ?int $perPage = null,
     ): PaginatedResult {
@@ -19,6 +20,7 @@ class PpdbRegistrationRepository extends EloquentRepository
             ->with([
                 'institution',
                 'academicYear',
+                'student.memberCard',
             ])
             ->when($search !== '', function ($builder) use ($search): void {
                 $builder->where(function ($registrationQuery) use ($search): void {
@@ -31,6 +33,7 @@ class PpdbRegistrationRepository extends EloquentRepository
             })
             ->when($institutionId !== '', fn ($builder) => $builder->where('institution_id', $institutionId))
             ->when($academicYearId !== '', fn ($builder) => $builder->where('academic_year_id', $academicYearId))
+            ->when($status !== '', fn ($builder) => $builder->where('status', $status))
             ->orderByDesc('submitted_at');
 
         return $this->paginate($query, $page, $perPage);
@@ -43,6 +46,9 @@ class PpdbRegistrationRepository extends EloquentRepository
                 ->with([
                     'institution',
                     'academicYear',
+                    'reviewer',
+                    'student.memberCard',
+                    'converter',
                 ])
                 ->find($id)
         );

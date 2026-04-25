@@ -38,6 +38,12 @@ class RbacRegistry
                 PermissionName::StaffView->value,
                 PermissionName::StudentsView->value,
                 PermissionName::TeachersView->value,
+                PermissionName::AdministrationInvoicesView->value,
+                PermissionName::AdministrationInventoryView->value,
+                PermissionName::AdministrationAnnouncementsView->value,
+                PermissionName::AdministrationDonationsView->value,
+                PermissionName::AdministrationWhatsappView->value,
+                PermissionName::AdministrationGuestBooksView->value,
             ],
             RoleName::Teacher->value => [
                 PermissionName::DashboardView->value,
@@ -58,6 +64,6 @@ class RbacRegistry
      */
     public static function roleNames(): array
     {
-        return RoleName::values();
+        return array_column(RoleName::cases(), 'value');
     }
 }

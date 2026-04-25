@@ -15,6 +15,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'applicant_name',
     'applicant_email',
     'applicant_phone',
+    'status',
+    'internal_notes',
+    'payment_snapshot',
+    'payment_status',
+    'payment_amount',
+    'minimum_payment_amount',
+    'paid_amount',
+    'paid_at',
+    'reviewed_at',
+    'reviewed_by',
+    'student_id',
+    'converted_at',
+    'converted_by',
     'submitted_data',
     'form_schema_snapshot',
     'submitted_at',
@@ -32,7 +45,11 @@ class PpdbRegistration extends Model
         return [
             'submitted_data' => 'array',
             'form_schema_snapshot' => 'array',
+            'payment_snapshot' => 'array',
             'submitted_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'converted_at' => 'datetime',
         ];
     }
 
@@ -58,5 +75,29 @@ class PpdbRegistration extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function converter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'converted_by');
     }
 }

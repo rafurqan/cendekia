@@ -65,7 +65,7 @@ class PermissionCatalogTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         Permission::query()->create([
-            'name' => 'zzz.extra.view',
+            'name' => 'zzzzzzzzzz.extra.view',
             'guard_name' => 'web',
         ]);
 
@@ -75,8 +75,8 @@ class PermissionCatalogTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(Index::class)
-            ->assertDontSee('zzz.extra.view')
-            ->set('perPage', 25)
-            ->assertSee('zzz.extra.view');
+            ->assertDontSee('zzzzzzzzzz.extra.view')
+            ->set('perPage', 50)
+            ->assertSee('zzzzzzzzzz.extra.view');
     }
 }

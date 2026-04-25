@@ -217,13 +217,16 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - `php artisan list | grep rabbitmq` → command consumer email RabbitMQ terdaftar
 - `npm run build` → lulus setelah perubahan shell admin
 - `php artisan test tests/Feature/RabbitMq/RabbitMqEmailMessageHandlerTest.php` → `2 passed`
-- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `2 passed`
+- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `5 passed`, termasuk snapshot biaya dari setting dan konversi pendaftar menjadi siswa + kartu
 - `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `6 passed`
 - `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `8 passed`, `63 assertions`
+- `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `35 passed`, `234 assertions`
+- `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `37 passed`, `246 assertions`
 - `php artisan test tests/Feature/Auth/PasswordResetTest.php` → `4 passed`
 - smoke publish RabbitMQ lokal → lulus
 - smoke consume RabbitMQ lokal dengan `mail.default=log` → lulus
-- `php artisan test` → `92 passed`, `419 assertions`
+- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `11 passed`, `90 assertions`
+- `php artisan test` → `95 passed`, `446 assertions`
 - `php artisan migrate:fresh --seed` → lulus di PostgreSQL development database
 - probe `Storage::disk('r2')` → `put`, `exists`, dan `delete` lulus
 
@@ -261,7 +264,7 @@ Setelah PostgreSQL dan Redis final, lakukan tes ulang untuk:
 - referensi master `Jenis Tagihan` di `Program Khusus` dan `Daftar Ulang`
 - halaman form pendaftaran publik PPDB per instansi
 - submit pendaftaran publik dan penyimpanan ke tabel `ppdb_registrations`
-- halaman admin `Data Pendaftar` dan detail snapshot hasil submit
+- halaman admin `Data Pendaftar`, filter status, detail snapshot hasil submit, update status, catatan internal, reviewer, update pembayaran, dan konversi jadi siswa
 - halaman preview publik PPDB dan tracking kunjungan landing page
 - breadcrumb header pada halaman admin utama
 - role CRUD dasar
@@ -303,3 +306,31 @@ Tahap awal setup dianggap lulus jika:
 - Validator bawaan skill-creator belum bisa dipakai penuh di local environment ini karena modul Python `yaml` belum tersedia, sehingga validasi skill sementara dilakukan secara manual.
 - Test suite proyek tetap memakai `sqlite :memory:` untuk lingkungan testing, sehingga aman dijalankan terpisah dari database development PostgreSQL.
 - Middleware reset guard API ditambahkan untuk menghindari kebocoran state auth antar request dalam runtime persisten dan environment test.
+
+## Administration Module Validation - 2026-04-25
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Administration/AdministrationModuleTest.php
+rtk php artisan test tests/Feature/Permissions/PermissionCatalogTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Administration/AdministrationModuleTest.php
+```
+
+Latest result:
+
+- `tests/Feature/Administration/AdministrationModuleTest.php`: `6 passed`, `48 assertions`, includes quick invoice payment workflow, invoice subroutes, and CSV invoice import
+- combined permission/seeder/administration gate: `11 passed`, `152 assertions`
+
+Validated coverage:
+
+- semua route halaman Administrasi bisa dibuka oleh admin
+- route Tagihan terpecah tervalidasi: Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
+- import Tagihan CSV tervalidasi: preview baris valid/gagal, import hanya baris siap, dan baris gagal tidak tersimpan
+- sidebar dashboard menampilkan menu Administrasi aktif: Tagihan, Inventaris, Pengumuman, Donasi, Whatsapp, Buku Tamu
+- submenu Tagihan tampil di navigasi: Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
+- admin bisa membuat tagihan dan buku tamu
+- admin bisa membuat barang inventaris dan mencatat mutasi stok
+- katalog permission tetap valid setelah permission Administrasi bertambah
+- admin bisa mencatat pembayaran cepat pada tagihan dan status otomatis menjadi `Lunas` jika nominal terbayar memenuhi total tagihan
+- breadcrumb khusus halaman Administrasi ter-render tanpa fallback generik
+

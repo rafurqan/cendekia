@@ -45,18 +45,25 @@
 | 18 | [Project Start Charter](18_project_start_charter.md) | ✅ Draft | Locked starting rules, current gaps, and readiness criteria |
 | 19 | [Website Demo Notes](19_website_demo_notes.md) | ✅ Draft | Rangkuman awal demo untuk konteks website/back office |
 | 20 | [PPDB Concept Blueprint](20_ppdb_concept_blueprint.md) | ✅ Draft | Pegangan konsep PPDB sebelum implementasi final |
+| 21 | [Lotus/Skoola Reference Audit](21_lotus_reference_audit.md) | ✅ Draft | Ringkasan video/dokumen referensi Lotus untuk arah UI dan cakupan produk |
+| 22 | [Anggota & PPDB Completion Plan](22_anggota_ppdb_completion_plan.md) | ✅ Draft | Roadmap aktif menyelesaikan Anggota, PPDB website, form pendaftaran, dan data pendaftar |
+| 23 | [Skoola Backoffice Administrasi Reference](23_skoola_backoffice_administrasi_reference.md) | ✅ Reference | Peta menu Administrasi Skoola untuk acuan fitur |
+| 24 | [Administrasi Module Blueprint](24_administrasi_module_blueprint.md) | ✅ Draft | Blueprint dan status implementasi fondasi Administrasi Cendekia |
 
 ### ⚡ Quick Context
 | Document | Purpose |
 |---|---------|
 | [AGENT_START_HERE.md](AGENT_START_HERE.md) | Entry point cepat untuk agent/sesi baru agar tahu file mana yang perlu dibaca dulu |
 | [v2/README.md](v2/README.md) | Paket dokumentasi rebuild yang dipisah per PRD, env, flow, testing, skill, breakdown, dan TBD |
+| [21_lotus_reference_audit.md](21_lotus_reference_audit.md) | Referensi visual/produk dari file Lotus/Skoola di desktop |
+| [22_anggota_ppdb_completion_plan.md](22_anggota_ppdb_completion_plan.md) | Fokus kerja aktif untuk menuntaskan Anggota sampai PPDB siap dipakai |
 
 ### ✅ Phase 1 Active Baseline
 - Login web berbasis session untuk dashboard internal
 - Login API berbasis Sanctum + refresh token custom
 - Management `users`, `roles`, `permissions`, dan `audit_logs`
 - Management `staff` dengan master data dasar, upload foto, dan halaman create/edit terpisah
+- Modul `Administrasi` sekarang aktif untuk Tagihan, Inventaris, Pengumuman, Donasi, Whatsapp, dan Buku Tamu
 - Media upload staf diarahkan ke `Cloudflare R2`
 - Pagination reusable via `PaginatedResult` dan `SingleResult`
 - Sidebar modular dengan grouping fitur sesuai modul sekolah

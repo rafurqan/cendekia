@@ -36,6 +36,50 @@ Route::middleware(['auth', 'active.user'])->group(function () {
                 ->name('payments.index');
         });
 
+    Route::prefix('administration')
+        ->name('administration.')
+        ->group(function () {
+            Route::view('invoices', 'administration.invoices-list')
+                ->middleware('can:administration.invoices.view')
+                ->name('invoices.index');
+
+            Route::view('invoices/create', 'administration.invoices-create')
+                ->middleware('can:administration.invoices.manage')
+                ->name('invoices.create');
+
+            Route::view('invoices/payments', 'administration.invoices-payments')
+                ->middleware('can:administration.invoices.view')
+                ->name('invoices.payments');
+
+            Route::view('invoices/recap', 'administration.invoices-recap')
+                ->middleware('can:administration.invoices.view')
+                ->name('invoices.recap');
+
+            Route::view('invoices/debts', 'administration.invoices-debts')
+                ->middleware('can:administration.invoices.view')
+                ->name('invoices.debts');
+
+            Route::view('inventory', 'administration.inventory')
+                ->middleware('can:administration.inventory.view')
+                ->name('inventory.index');
+
+            Route::view('announcements', 'administration.announcements')
+                ->middleware('can:administration.announcements.view')
+                ->name('announcements.index');
+
+            Route::view('donations', 'administration.donations')
+                ->middleware('can:administration.donations.view')
+                ->name('donations.index');
+
+            Route::view('whatsapp', 'administration.whatsapp')
+                ->middleware('can:administration.whatsapp.view')
+                ->name('whatsapp.index');
+
+            Route::view('guest-books', 'administration.guest-books')
+                ->middleware('can:administration.guest-books.view')
+                ->name('guest-books.index');
+        });
+
     Route::view('users', 'users.index')
         ->middleware('can:users.view')
         ->name('users.index');

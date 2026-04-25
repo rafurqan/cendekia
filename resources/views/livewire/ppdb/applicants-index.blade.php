@@ -1,5 +1,5 @@
 <div class="space-y-6">
-    <section class="grid gap-4 md:grid-cols-3">
+    <section class="grid gap-4 md:grid-cols-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p class="text-sm font-medium text-slate-500">Total pendaftar</p>
             <p class="mt-3 text-3xl font-semibold text-slate-900">{{ number_format($stats['total']) }}</p>
@@ -17,6 +17,12 @@
             <p class="mt-3 text-3xl font-semibold text-emerald-900">{{ number_format($stats['institutions']) }}</p>
             <p class="mt-2 text-sm text-emerald-700">Jumlah instansi yang sudah menerima submit pendaftaran.</p>
         </div>
+
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+            <p class="text-sm font-medium text-amber-700">Perlu review</p>
+            <p class="mt-3 text-3xl font-semibold text-amber-900">{{ number_format($stats['needs_review']) }}</p>
+            <p class="mt-2 text-sm text-amber-700">Pendaftar baru atau masih perlu dilengkapi.</p>
+        </div>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -26,7 +32,7 @@
                 <p class="mt-1 text-sm text-slate-500">Halaman ini hanya menampilkan data yang sudah diisi calon siswa dari form PPDB sesuai setting instansi.</p>
             </div>
 
-            <div class="mt-5 grid gap-3 lg:grid-cols-3">
+            <div class="mt-5 grid gap-3 lg:grid-cols-5">
                 <div>
                     <label for="ppdb-registration-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
                     <input
@@ -36,7 +42,7 @@
                         placeholder="Nomor pendaftaran, nama, email, no HP"
                         class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
-                        wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage"
+                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
                     >
                 </div>
 
@@ -47,7 +53,7 @@
                         wire:model.live="institutionFilter"
                         class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
-                        wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage"
+                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
                     >
                         <option value="">Semua instansi</option>
                         @foreach ($institutions as $institution)
@@ -63,11 +69,27 @@
                         wire:model.live="academicYearFilter"
                         class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
-                        wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage"
+                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
                     >
                         <option value="">Semua tahun ajaran</option>
                         @foreach ($academicYears as $academicYear)
                             <option value="{{ $academicYear->id }}">{{ $academicYear->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ppdb-registration-status-filter" class="mb-2 block text-sm font-medium text-slate-700">Status</label>
+                    <select
+                        id="ppdb-registration-status-filter"
+                        wire:model.live="statusFilter"
+                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
+                    >
+                        <option value="">Semua status</option>
+                        @foreach ($statusOptions as $statusValue => $statusLabel)
+                            <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -79,7 +101,7 @@
                         wire:model.live="perPage"
                         class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
-                        wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage"
+                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
                     >
                         @foreach ($perPageOptions as $option)
                             <option value="{{ $option }}">{{ $option }}</option>
@@ -90,7 +112,7 @@
         </div>
 
         <div class="relative">
-            <div wire:loading.remove wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage">
+            <div wire:loading.remove wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
                         <thead class="bg-slate-50">
@@ -99,6 +121,7 @@
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Pendaftar</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Instansi</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Kontak</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Status</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Dikirim</th>
                                 <th class="px-6 py-3 text-right font-semibold text-slate-600">Aksi</th>
                             </tr>
@@ -120,6 +143,11 @@
                                     <td class="px-6 py-4 align-top text-slate-700">
                                         {{ $registration->applicant_phone ?: '-' }}
                                     </td>
+                                    <td class="px-6 py-4 align-top">
+                                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                                            {{ $registrationService->statusLabel($registration->status) }}
+                                        </span>
+                                    </td>
                                     <td class="px-6 py-4 align-top text-slate-700">
                                         {{ $registration->submitted_at?->format('d M Y H:i') ?? '-' }}
                                     </td>
@@ -135,7 +163,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center">
+                                    <td colspan="7" class="px-6 py-12 text-center">
                                         <div class="mx-auto max-w-sm">
                                             <h4 class="text-base font-semibold text-slate-900">Belum ada pendaftar yang cocok</h4>
                                             <p class="mt-2 text-sm text-slate-500">Coba ubah filter atau tunggu sampai ada form PPDB yang dikirim oleh calon siswa.</p>
@@ -157,8 +185,8 @@
                 </div>
             </div>
 
-            <div class="p-6" wire:loading.block wire:target="search,institutionFilter,academicYearFilter,perPage,gotoPage,nextPage,previousPage">
-                <x-admin.table-skeleton :rows="6" :columns="6" class="shadow-none" />
+            <div class="p-6" wire:loading.block wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage">
+                <x-admin.table-skeleton :rows="6" :columns="7" class="shadow-none" />
             </div>
         </div>
     </section>
@@ -185,9 +213,159 @@
 
         <div class="px-6 py-6">
             @if ($selectedRegistration)
+                @if (session('ppdb_applicants_status'))
+                    <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-800">
+                        {{ session('ppdb_applicants_status') }}
+                    </div>
+                @endif
+
+                @if (session('ppdb_applicants_payment'))
+                    <div class="mb-6 rounded-2xl border border-cyan-200 bg-cyan-50 px-5 py-4 text-sm font-medium text-cyan-800">
+                        {{ session('ppdb_applicants_payment') }}
+                    </div>
+                @endif
+
+                @if (session('ppdb_applicants_conversion'))
+                    <div class="mb-6 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-4 text-sm font-medium text-indigo-800">
+                        {{ session('ppdb_applicants_conversion') }}
+                    </div>
+                @endif
+
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
                     <div class="font-semibold">{{ $selectedRegistration->registration_number }} · {{ $selectedRegistration->applicant_name }}</div>
                     <div class="mt-1 text-emerald-800">{{ $selectedRegistration->institution?->name ?? '-' }} · {{ $selectedRegistration->submitted_at?->format('d M Y H:i') ?? '-' }}</div>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">{{ $registrationService->statusLabel($selectedRegistration->status) }}</div>
+                        <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">{{ $registrationService->paymentStatusLabel($selectedRegistration->payment_status) }}</div>
+                        @if ($selectedRegistration->student)
+                            <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">Sudah jadi siswa</div>
+                        @endif
+                    </div>
+                </div>
+
+                <form wire:submit="updateWorkflow" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                    <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_auto] lg:items-start">
+                        <div>
+                            <label for="ppdb-selected-status" class="mb-2 block text-sm font-medium text-slate-700">Status pendaftaran</label>
+                            <select
+                                id="ppdb-selected-status"
+                                wire:model="status"
+                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                wire:loading.attr="disabled"
+                                wire:target="updateWorkflow"
+                            >
+                                @foreach ($statusOptions as $statusValue => $statusLabel)
+                                    <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('status')
+                                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="ppdb-internal-notes" class="mb-2 block text-sm font-medium text-slate-700">Catatan internal</label>
+                            <textarea
+                                id="ppdb-internal-notes"
+                                wire:model="internalNotes"
+                                rows="3"
+                                placeholder="Contoh: Berkas KK belum jelas, hubungi wali untuk upload ulang."
+                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                wire:loading.attr="disabled"
+                                wire:target="updateWorkflow"
+                            ></textarea>
+                            @error('internalNotes')
+                                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                            @if ($selectedRegistration->reviewer)
+                                <p class="mt-2 text-xs text-slate-500">Terakhir direview oleh {{ $selectedRegistration->reviewer->name }} pada {{ $selectedRegistration->reviewed_at?->format('d M Y H:i') ?? '-' }}.</p>
+                            @endif
+                        </div>
+
+                        <div class="lg:pt-7">
+                            <button
+                                type="submit"
+                                class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto"
+                                wire:loading.attr="disabled"
+                                wire:target="updateWorkflow"
+                            >
+                                <span wire:loading.remove wire:target="updateWorkflow">Simpan Status</span>
+                                <span wire:loading wire:target="updateWorkflow">Menyimpan...</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="mt-6 grid gap-6 xl:grid-cols-2">
+                    <form wire:submit="updatePayment" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h4 class="text-base font-semibold text-slate-900">Pembayaran PPDB</h4>
+                        <p class="mt-1 text-sm text-slate-500">Biaya mengikuti snapshot gelombang aktif dari pengaturan web saat pendaftaran dikirim.</p>
+
+                        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                            <div>
+                                <dt class="font-medium text-slate-500">Gelombang</dt>
+                                <dd class="mt-1 text-slate-900">{{ data_get($selectedRegistration->payment_snapshot, 'schedule_name', '-') }}</dd>
+                            </div>
+                            <div>
+                                <dt class="font-medium text-slate-500">Jenis biaya</dt>
+                                <dd class="mt-1 text-slate-900">{{ data_get($selectedRegistration->payment_snapshot, 'billing_type_name', '-') }}</dd>
+                            </div>
+                            <div>
+                                <dt class="font-medium text-slate-500">Nominal</dt>
+                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->payment_amount) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="font-medium text-slate-500">Minimum bayar</dt>
+                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->minimum_payment_amount) }}</dd>
+                            </div>
+                        </dl>
+
+                        <div class="mt-4 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+                            <div>
+                                <label for="ppdb-payment-status" class="mb-2 block text-sm font-medium text-slate-700">Status pembayaran</label>
+                                <select id="ppdb-payment-status" wire:model="paymentStatus" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                    @foreach ($paymentStatusOptions as $paymentStatusValue => $paymentStatusLabel)
+                                        <option value="{{ $paymentStatusValue }}">{{ $paymentStatusLabel }}</option>
+                                    @endforeach
+                                </select>
+                                @error('paymentStatus')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div>
+                                <label for="ppdb-paid-amount" class="mb-2 block text-sm font-medium text-slate-700">Nominal dibayar</label>
+                                <input id="ppdb-paid-amount" type="number" min="0" wire:model="paidAmount" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('paidAmount')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                                @if ($selectedRegistration->paid_at)
+                                    <p class="mt-2 text-xs text-slate-500">Update terakhir pembayaran: {{ $selectedRegistration->paid_at?->format('d M Y H:i') }}</p>
+                                @endif
+                            </div>
+                        </div>
+
+                        <button type="submit" class="mt-4 inline-flex items-center justify-center rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700">Simpan Pembayaran</button>
+                    </form>
+
+                    <form wire:submit="convertToStudent" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h4 class="text-base font-semibold text-slate-900">Konversi Jadi Siswa</h4>
+                        <p class="mt-1 text-sm text-slate-500">Pendaftar yang diterima dan pembayarannya selesai bisa langsung dibentuk menjadi data siswa aktif dengan nomor kartu.</p>
+
+                        @if ($selectedRegistration->student)
+                            <div class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+                                <div class="font-semibold">Sudah dikonversi menjadi siswa.</div>
+                                <div class="mt-1">Siswa: {{ $selectedRegistration->student->full_name }}</div>
+                                <div class="mt-1">NIS: {{ $selectedRegistration->student->nis ?: '-' }}</div>
+                                <div class="mt-1">No kartu: {{ $selectedRegistration->student->memberCard?->card_number ?: '-' }}</div>
+                            </div>
+                        @else
+                            <div class="mt-4">
+                                <label for="ppdb-card-number" class="mb-2 block text-sm font-medium text-slate-700">Nomor kartu</label>
+                                <input id="ppdb-card-number" type="text" wire:model="cardNumber" placeholder="Kosongkan untuk auto generate" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('cardNumber')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                                @error('conversion')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                            </div>
+
+                            <button type="submit" class="mt-4 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700">Jadikan Siswa Aktif</button>
+                        @endif
+                    </form>
                 </div>
 
                 <div class="mt-6 space-y-6">

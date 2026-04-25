@@ -65,6 +65,9 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
   - `Pengaturan Web`
   - `Data Pendaftar`
   - `Pembayaran PPDB`
+- Arah kerja aktif berikutnya: selesaikan modul `Anggota` dulu sampai mendukung PPDB end-to-end, dengan urutan `Siswa/Guru/Staf` → `Pengaturan Web PPDB` → website publik → formulir pendaftaran → `Data Pendaftar`.
+- Referensi Lotus/Skoola dari `/Users/User/Desktop/lotus` sudah diringkas di [21_lotus_reference_audit.md](21_lotus_reference_audit.md).
+- Roadmap aktif untuk fokus Anggota + PPDB ada di [22_anggota_ppdb_completion_plan.md](22_anggota_ppdb_completion_plan.md).
 - Halaman `Pengaturan Web` PPDB sekarang sudah aktif pada:
   - [app/Livewire/Ppdb/WebSettings.php](app/Livewire/Ppdb/WebSettings.php)
   - [app/Services/PpdbWebSettingsService.php](app/Services/PpdbWebSettingsService.php)
@@ -82,6 +85,7 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
   - [resources/views/ppdb/public-register.blade.php](resources/views/ppdb/public-register.blade.php)
   - [resources/views/livewire/ppdb/applicants-index.blade.php](resources/views/livewire/ppdb/applicants-index.blade.php)
   - [resources/views/ppdb/public-show.blade.php](resources/views/ppdb/public-show.blade.php)
+  - [resources/views/ppdb/payments/index.blade.php](resources/views/ppdb/payments/index.blade.php)
 - Diskusi konsep PPDB yang sedang dikunci sebelum implementasi lanjutan sekarang dicatat di:
   - [20_ppdb_concept_blueprint.md](20_ppdb_concept_blueprint.md)
 - Baseline `Pengaturan Web` PPDB yang aktif sekarang:
@@ -113,7 +117,8 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
     - `Daftar Ulang` memakai referensi master `Jurusan` dan `Jenis Tagihan`
   - panel utilitas `Analitik` sekarang menampilkan ringkasan harian/bulanan dan tren kunjungan landing page PPDB
   - halaman publik PPDB sekarang menampilkan hero, alur pendaftaran, CTA ke form pendaftaran, jadwal & biaya, konten persyaratan, konten informasi, dan daftar siswa aktif tahun ajaran terkait
-  - halaman admin `Data Pendaftar` sekarang sudah menampilkan daftar submit pendaftaran dan detail isi form yang dikirim
+  - halaman admin `Data Pendaftar` sekarang sudah menampilkan daftar submit pendaftaran, detail isi form, workflow status, catatan internal, pembayaran, dan konversi menjadi siswa aktif + kartu
+  - halaman admin `Pembayaran PPDB` sekarang menampilkan ringkasan tagihan/dibayar/status dari snapshot biaya pendaftaran
   - baseline code `Pengaturan Web` sekarang sudah mengikuti keputusan konsep yang dikunci di `20_ppdb_concept_blueprint.md`
 - Master data staf yang aktif sekarang:
   - `staff_institutions`
@@ -162,6 +167,7 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
 - Halaman admin harus punya breadcrumb yang konsisten di area header. Tambahkan mapping baru ke [app/Support/AdminBreadcrumbs.php](app/Support/AdminBreadcrumbs.php) saat route admin baru dibuat.
 - Untuk API auth, pertahankan source of truth TTL di [config/cendekia.php](config/cendekia.php) dan `config/sanctum.php`.
 - Untuk upload media, gunakan disk dari [config/cendekia.php](config/cendekia.php), jangan hardcode `public`.
+- Modul Administrasi foundation aktif; baca [24_administrasi_module_blueprint.md](24_administrasi_module_blueprint.md) sebelum memperdalam Tagihan/Inventaris/Pengumuman/Donasi/Whatsapp/Buku Tamu.
 - Response auth API harus tetap konsisten dalam Bahasa Indonesia.
 - `must_change_password` saat ini bersifat advisory. Gunakan banner atau pengingat, bukan redirect paksa ke profile.
 - Jangan hidupkan lagi flow reset password berbasis token/link kecuali memang ada keputusan produk baru. Baseline aktif sekarang adalah password sementara via RabbitMQ + SMTP.
@@ -271,6 +277,11 @@ Kalau task menyentuh halaman admin user management:
 - Auth & baseline fondasi:
   - [14_core_foundation_prd_roadmap.md](14_core_foundation_prd_roadmap.md)
   - [18_project_start_charter.md](18_project_start_charter.md)
+- Fokus aktif Anggota + PPDB:
+  - [02_anggota.md](02_anggota.md)
+  - [20_ppdb_concept_blueprint.md](20_ppdb_concept_blueprint.md)
+  - [21_lotus_reference_audit.md](21_lotus_reference_audit.md)
+  - [22_anggota_ppdb_completion_plan.md](22_anggota_ppdb_completion_plan.md)
 - Struktur project:
   - [11_project_structure.md](11_project_structure.md)
   - [ARCHITECTURE_OVERVIEW.md](ARCHITECTURE_OVERVIEW.md)

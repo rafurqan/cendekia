@@ -27,6 +27,16 @@ class AdminBreadcrumbs
             'ppdb.web-settings' => self::ppdbTrail('Pengaturan Web'),
             'ppdb.applicants.index' => self::ppdbTrail('Data Pendaftar'),
             'ppdb.payments.index' => self::ppdbTrail('Pembayaran PPDB'),
+            'administration.invoices.index' => self::administrationTrail('Tagihan', 'Data Tagihan'),
+            'administration.invoices.create' => self::administrationTrail('Tagihan', 'Buat/Import Tagihan'),
+            'administration.invoices.payments' => self::administrationTrail('Tagihan', 'Laporan Pembayaran'),
+            'administration.invoices.recap' => self::administrationTrail('Tagihan', 'Rekap Pembayaran'),
+            'administration.invoices.debts' => self::administrationTrail('Tagihan', 'Tunggakan'),
+            'administration.inventory.index' => self::administrationTrail('Inventaris'),
+            'administration.announcements.index' => self::administrationTrail('Pengumuman'),
+            'administration.donations.index' => self::administrationTrail('Donasi'),
+            'administration.whatsapp.index' => self::administrationTrail('Whatsapp'),
+            'administration.guest-books.index' => self::administrationTrail('Buku Tamu'),
             'students.index' => self::moduleTrail('Anggota', 'Siswa'),
             'students.create' => [
                 ...self::moduleTrail('Anggota', 'Siswa', route('students.index', absolute: false)),
@@ -88,6 +98,19 @@ class AdminBreadcrumbs
             self::link('PPDB', route('ppdb.web-settings', absolute: false)),
             self::current($page),
         ];
+    }
+
+    /**
+     * @return array<int, array{label: string, url: ?string}>
+     */
+    protected static function administrationTrail(string $section, ?string $page = null): array
+    {
+        return array_values(array_filter([
+            self::link('Dashboard', route('dashboard', absolute: false)),
+            self::current('Administrasi'),
+            $page ? self::link($section, route('administration.invoices.index', absolute: false)) : self::current($section),
+            $page ? self::current($page) : null,
+        ]));
     }
 
     /**

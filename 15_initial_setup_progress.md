@@ -358,8 +358,39 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - halaman admin `Data Pendaftar` sekarang tidak lagi placeholder:
   - menampilkan daftar submit pendaftaran
   - mendukung filter instansi dan tahun ajaran
+  - mendukung filter status pendaftaran
   - menampilkan detail isi form yang sudah dikirim
+  - mendukung update status workflow pendaftar:
+    - `Baru`
+    - `Perlu Dilengkapi`
+    - `Diverifikasi`
+    - `Diterima`
+    - `Ditolak`
+    - `Mundur`
+  - menyimpan catatan internal, waktu review, dan reviewer admin
+  - menyimpan snapshot pembayaran dari setting gelombang/biaya PPDB saat submit:
+    - gelombang
+    - jenis biaya
+    - nominal
+    - minimum pembayaran
+    - status pembayaran
+  - mendukung update status pembayaran (`Belum Dibayar`, `Dibayar Sebagian`, `Lunas`, `Gratis`)
+  - mendukung konversi pendaftar menjadi siswa aktif setelah status dan pembayaran lolos
+  - konversi otomatis membentuk data `students` + `member_cards`
 - halaman publik website PPDB sekarang sudah punya jalur CTA ke form pendaftaran sesuai instansi aktif
+- halaman publik form pendaftaran sekarang menampilkan ringkasan biaya dari setting PPDB aktif
+- menu `Pembayaran PPDB` sekarang aktif menampilkan ringkasan payment status pendaftar terbaru
+
+### 20. Lotus Reference & Anggota Completion Direction
+- referensi video/WebP dan dokumen Lotus/Skoola dari `/Users/User/Desktop/lotus` sudah diringkas di `21_lotus_reference_audit.md`
+- roadmap aktif penyelesaian `Anggota` sampai siap mendukung PPDB dicatat di `22_anggota_ppdb_completion_plan.md`
+- fokus kerja aktif dikunci ke urutan:
+  - Siswa/Guru/Staf
+  - PPDB Pengaturan Web
+  - website publik PPDB
+  - formulir pendaftaran publik
+  - Data Pendaftar admin
+- targeted gate Anggota + PPDB terakhir lulus `35 passed`, `234 assertions`
 
 ---
 
@@ -376,6 +407,11 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 
 ### Admin core
 - pengayaan dashboard per role setelah modul bisnis mulai dibangun
+
+### Anggota dan PPDB lanjutan
+- pembayaran PPDB sudah masuk baseline operasional sederhana (snapshot biaya + update status), tetapi belum finance-grade penuh
+- daftar ulang/konversi pendaftar menjadi siswa aktif sudah mulai aktif dari `Data Pendaftar` (masih bisa diperkaya untuk workflow lanjutan)
+- alumni dan pengkinian data belum masuk scope selesai fase ini
 
 ### Project workflow
 - inisialisasi git repository
@@ -411,3 +447,38 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 2. Tambahkan CI dasar dan static analysis
 3. Finalkan redirect root `/` agar tidak lagi menampilkan halaman welcome Laravel
 4. Pilih modul fitur pertama setelah core access control dianggap stabil
+
+### 28. Administration Module Foundation
+- modul `Administrasi` di sidebar sekarang aktif, bukan placeholder
+- halaman awal yang tersedia:
+  - Tagihan
+    - Data Tagihan
+    - Buat/Import Tagihan
+    - Laporan Pembayaran
+    - Rekap Pembayaran
+    - Tunggakan
+  - Inventaris
+  - Pengumuman
+  - Donasi
+  - Whatsapp
+  - Buku Tamu
+- tabel domain Administrasi sudah tersedia:
+  - `administration_invoices`
+  - `inventory_categories`
+  - `inventory_items`
+  - `inventory_movements`
+  - `announcement_templates`
+  - `announcements`
+  - `donation_programs`
+  - `whatsapp_messages`
+  - `guest_books`
+- permission Administrasi sudah ditambahkan ke registry RBAC
+- `AdministrationService` menjadi service awal untuk create/update domain Administrasi
+- `AdministrationModuleSeeder` memberi baseline kategori inventaris, contoh tagihan, pengumuman, donasi, pesan, dan buku tamu
+- blueprint implementasi aktif ada di `24_administrasi_module_blueprint.md`
+- halaman `Tagihan` sekarang punya filter cepat, rekap nominal terkumpul/sisa, dan form catat pembayaran cepat
+- menu `Tagihan` sudah dipecah menjadi Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
+- `Buat/Import Tagihan` sudah mendukung input CSV, preview validasi per baris, dan import massal baris valid
+- subhalaman Tagihan sudah memiliki Livewire component, route, breadcrumb, dan submenu sidebar masing-masing
+- breadcrumb admin khusus untuk semua halaman Administrasi sudah tersedia
+

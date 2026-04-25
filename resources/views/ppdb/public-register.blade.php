@@ -180,6 +180,34 @@
                             </dl>
                         </section>
 
+                        <section class="rounded-[2rem] border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
+                            <h3 class="text-lg font-semibold text-emerald-900">Ringkasan Biaya PPDB</h3>
+                            <dl class="mt-4 space-y-3 text-sm">
+                                <div>
+                                    <dt class="font-semibold text-emerald-700">Gelombang aktif</dt>
+                                    <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'schedule_name', '-') }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="font-semibold text-emerald-700">Jenis biaya</dt>
+                                    <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'billing_type_name', 'Biaya Pendaftaran') }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="font-semibold text-emerald-700">Nominal</dt>
+                                    <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'amount', 0)) }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="font-semibold text-emerald-700">Minimum pembayaran</dt>
+                                    <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'minimum_payment', 0)) }}</dd>
+                                </div>
+                                @if (filled(data_get($paymentPreview, 'notes')))
+                                    <div>
+                                        <dt class="font-semibold text-emerald-700">Catatan</dt>
+                                        <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'notes') }}</dd>
+                                    </div>
+                                @endif
+                            </dl>
+                        </section>
+
                         <section class="rounded-[2rem] border border-cyan-200 bg-cyan-50 p-6 shadow-sm">
                             <h3 class="text-lg font-semibold text-cyan-900">Catatan</h3>
                             <p class="mt-3 text-sm leading-6 text-cyan-800">Form ini mengikuti setting PPDB per instansi. Jika field yang Anda lihat berbeda dengan instansi lain, itu memang menyesuaikan konfigurasi masing-masing sekolah.</p>

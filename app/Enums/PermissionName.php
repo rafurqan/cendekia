@@ -28,6 +28,18 @@ enum PermissionName: string
     case SettingsView = 'settings.view';
     case SettingsUpdate = 'settings.update';
     case AuditLogsView = 'audit-logs.view';
+    case AdministrationInvoicesView = 'administration.invoices.view';
+    case AdministrationInvoicesManage = 'administration.invoices.manage';
+    case AdministrationInventoryView = 'administration.inventory.view';
+    case AdministrationInventoryManage = 'administration.inventory.manage';
+    case AdministrationAnnouncementsView = 'administration.announcements.view';
+    case AdministrationAnnouncementsManage = 'administration.announcements.manage';
+    case AdministrationDonationsView = 'administration.donations.view';
+    case AdministrationDonationsManage = 'administration.donations.manage';
+    case AdministrationWhatsappView = 'administration.whatsapp.view';
+    case AdministrationWhatsappManage = 'administration.whatsapp.manage';
+    case AdministrationGuestBooksView = 'administration.guest-books.view';
+    case AdministrationGuestBooksManage = 'administration.guest-books.manage';
 
     /**
      * Get all permission values for seeding and validation.

@@ -25,6 +25,7 @@ class PublicRegistrationController extends Controller
             'setting' => $setting,
             'formSections' => $form['sections'],
             'isRegistrationOpen' => $registrationService->registrationIsOpen($setting),
+            'paymentPreview' => $registrationService->paymentSnapshotForSubmission($setting, []),
         ]);
     }
 
