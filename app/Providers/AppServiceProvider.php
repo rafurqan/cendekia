@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Providers;
+
+use App\Contracts\PublishesTemporaryPasswordResetMessages;
+use App\Enums\UserIdentityType;
+use App\Events\ActivityOccurred;
+use App\Listeners\PersistAuditLog;
+use App\Models\PpdbWebSetting;
+use App\Models\User;
+use App\Services\RabbitMq\RabbitMqTemporaryPasswordResetPublisher;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        $this->app->bind(
+            PublishesTemporaryPasswordResetMessages::class,
+            RabbitMqTemporaryPasswordResetPublisher::class,
+        );
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        Relation::enforceMorphMap(array_merge(
+            UserIdentityType::morphMap(),
+            [
+                'user' => User::class,
+                'ppdb-web-setting' => PpdbWebSetting::class,
+                'role' => Role::class,
+                'permission' => Permission::class,
+            ],
+        ));
+
+        Event::listen(ActivityOccurred::class, PersistAuditLog::class);
+
+        RateLimiter::for('api-login', function (Request $request) {
+            return Limit::perMinutes(15, 5)->by(
+                strtolower((string) $request->input('email')).'|'.$request->ip()
+            );
+        });
+
+        RateLimiter::for('api-refresh', function (Request $request) {
+            return Limit::perMinute(20)->by($request->ip());
+        });
+    }
+}
