@@ -10,6 +10,7 @@ use App\Models\FinanceAccount;
 use App\Models\FinanceJournalEntry;
 use App\Models\StaffInstitution;
 use App\Services\FinanceService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -59,7 +60,15 @@ class TransactionsIndex extends Component
                 'income_month' => FinanceJournalEntry::query()->posted()->where('type', FinanceTransactionType::Income->value)->whereBetween('entry_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount'),
                 'expense_month' => FinanceJournalEntry::query()->posted()->where('type', FinanceTransactionType::Expense->value)->whereBetween('entry_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount'),
             ],
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->get(),
+            'institutionFilters' => StaffInstitution::query()
+                ->orderByDesc('is_active')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'cashAccounts' => $this->accountsForForm()->where('is_cash', true)->values(),
             'counterpartAccounts' => $this->counterpartAccountsForForm(),
             'types' => [

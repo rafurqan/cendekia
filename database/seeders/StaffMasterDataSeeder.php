@@ -12,35 +12,29 @@ class StaffMasterDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $institutionCodes = collect($this->institutions())->pluck('code')->all();
-
         foreach ($this->institutions() as $record) {
-            StaffInstitution::query()->updateOrCreate(
+            StaffInstitution::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
-        StaffInstitution::query()
-            ->whereNotIn('code', $institutionCodes)
-            ->delete();
-
         foreach ($this->rankGroups() as $record) {
-            RankGroup::query()->updateOrCreate(
+            RankGroup::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->educationLevels() as $record) {
-            EducationLevel::query()->updateOrCreate(
+            EducationLevel::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->staffTypes() as $record) {
-            StaffType::query()->updateOrCreate(
+            StaffType::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );

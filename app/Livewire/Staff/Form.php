@@ -13,6 +13,7 @@ use App\Models\StaffProfile;
 use App\Models\StaffType;
 use App\Repositories\StaffProfileRepository;
 use App\Services\StaffManagementService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -97,10 +98,10 @@ class Form extends Component
     public function render(): View
     {
         return view('livewire.staff.form', [
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'rankGroups' => RankGroup::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'educationLevels' => EducationLevel::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'staffTypes' => StaffType::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(StaffInstitution::query(), $this->institutionId),
+            'rankGroups' => MasterDataSelectOptions::forQuery(RankGroup::query(), $this->rankGroupId),
+            'educationLevels' => MasterDataSelectOptions::forQuery(EducationLevel::query(), $this->educationLevelId),
+            'staffTypes' => MasterDataSelectOptions::forQuery(StaffType::query(), $this->staffTypeId),
             'genderOptions' => Gender::options(),
             'statusOptions' => [
                 UserStatus::Active->value => 'Aktif',

@@ -9,6 +9,7 @@ use App\Models\Announcement;
 use App\Models\AnnouncementTemplate;
 use App\Models\StaffInstitution;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -43,8 +44,15 @@ class AnnouncementsIndex extends Component
                 ->when($this->search !== '', fn ($builder) => $builder->where('title', 'like', '%'.$this->search.'%'))
                 ->when($this->statusFilter !== '', fn ($builder) => $builder->where('status', $this->statusFilter))
                 ->latest()->paginate($this->perPage),
-            'templates' => AnnouncementTemplate::query()->orderBy('name')->get(),
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'templates' => MasterDataSelectOptions::forQuery(
+                AnnouncementTemplate::query(),
+                $this->form['template_id'] ?? null,
+                [['name', 'asc']],
+            ),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'statuses' => AdministrationStatus::options([AdministrationStatus::Draft, AdministrationStatus::Published, AdministrationStatus::Archived]),
             'perPageOptions' => $this->perPageOptions(),
             'stats' => ['total' => Announcement::query()->count(), 'published' => Announcement::query()->where('status', AdministrationStatus::Published->value)->count(), 'draft' => Announcement::query()->where('status', AdministrationStatus::Draft->value)->count(), 'templates' => AnnouncementTemplate::query()->count()],

@@ -8,6 +8,7 @@ use App\Livewire\Concerns\InteractsWithPerPage;
 use App\Models\DonationProgram;
 use App\Models\StaffInstitution;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -37,7 +38,10 @@ class DonationsIndex extends Component
     {
         return view('livewire.administration.donations-index', [
             'programs' => DonationProgram::query()->with('institution')->when($this->search !== '', fn ($builder) => $builder->where('title', 'like', '%'.$this->search.'%'))->latest()->paginate($this->perPage),
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'perPageOptions' => $this->perPageOptions(),
             'stats' => ['total' => DonationProgram::query()->count(), 'active' => DonationProgram::query()->where('status', AdministrationStatus::Active->value)->count(), 'target' => DonationProgram::query()->sum('target_amount'), 'collected' => DonationProgram::query()->sum('collected_amount')],
         ]);

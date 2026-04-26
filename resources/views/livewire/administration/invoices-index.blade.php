@@ -45,7 +45,7 @@
                     wire:loading.attr="disabled"
                     wire:target="{{ $tableLoadingTargets }}">
                 <select wire:model.live="statusFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua status</option>@foreach($statuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
-                <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua instansi</option>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->name }}</option>@endforeach</select>
+                <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua instansi</option>@foreach($institutionFilters as $institution)<option value="{{ $institution->id }}">{{ $institution->name }}</option>@endforeach</select>
                 <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}">@foreach($perPageOptions as $option)<option value="{{ $option }}">{{ $option }} / halaman</option>@endforeach</select>
             </div>
         </div>

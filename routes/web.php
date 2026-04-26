@@ -208,6 +208,10 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:permissions.view')
         ->name('permissions.index');
 
+    Route::view('settings/master-data', 'settings.master-data')
+        ->middleware('can:settings.view')
+        ->name('settings.master-data');
+
     Route::view('audit-logs', 'audit-logs.index')
         ->middleware('can:audit-logs.view')
         ->name('audit-logs.index');

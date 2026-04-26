@@ -82,6 +82,7 @@ class AdminBreadcrumbs
             'users.index' => self::moduleTrail('Sistem', 'Pengguna'),
             'roles.index' => self::moduleTrail('Sistem', 'Role'),
             'permissions.index' => self::moduleTrail('Sistem', 'Permission'),
+            'settings.master-data' => self::moduleTrail('Sistem', 'Master Data'),
             'audit-logs.index' => self::moduleTrail('Sistem', 'Audit Log'),
             default => [
                 self::link('Dashboard', route('dashboard', absolute: false)),

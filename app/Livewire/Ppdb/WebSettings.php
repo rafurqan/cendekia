@@ -9,6 +9,7 @@ use App\Models\PpdbWebSetting;
 use App\Models\StaffInstitution;
 use App\Services\PpdbAnalyticsService;
 use App\Services\PpdbWebSettingsService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use App\Support\Ppdb\RichTextContent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -2354,6 +2355,27 @@ class WebSettings extends Component
         return $major?->name ?? 'Jurusan';
     }
 
+    /**
+     * @return array<int, string>
+     */
+    protected function selectedMajorIds(): array
+    {
+        return collect([
+            $this->reRegistrationFeeForm['major_id'] ?? null,
+            collect($this->reRegistrationFees)->pluck('major_id')->all(),
+            collect($this->scheduleForm['major_prices'] ?? [])->pluck('major_id')->all(),
+            collect($this->scheduleItems)
+                ->flatMap(fn (array $item): array => collect($item['major_prices'] ?? [])->pluck('major_id')->all())
+                ->all(),
+        ])
+            ->flatten()
+            ->filter(fn (mixed $value): bool => filled($value))
+            ->map(fn (mixed $value): string => (string) $value)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     protected function storeUploadedImage(UploadedFile $file, string $directory): string
     {
         return $file->store($directory, $this->mediaDisk());
@@ -2385,7 +2407,7 @@ class WebSettings extends Component
     protected function institutions(): Collection
     {
         return StaffInstitution::query()
-            ->active()
+            ->orderByDesc('is_active')
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -2407,11 +2429,10 @@ class WebSettings extends Component
      */
     protected function majors(): Collection
     {
-        return Major::query()
-            ->active()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        return MasterDataSelectOptions::forQuery(
+            Major::query(),
+            $this->selectedMajorIds(),
+        );
     }
 
     /**

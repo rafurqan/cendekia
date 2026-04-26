@@ -16,42 +16,42 @@ class StudentMasterDataSeeder extends Seeder
     public function run(): void
     {
         foreach ($this->academicYears() as $record) {
-            AcademicYear::query()->updateOrCreate(
+            AcademicYear::query()->firstOrCreate(
                 ['name' => $record['name']],
                 $record,
             );
         }
 
         foreach ($this->gradeLevels() as $record) {
-            GradeLevel::query()->updateOrCreate(
+            GradeLevel::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->majors() as $record) {
-            Major::query()->updateOrCreate(
+            Major::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->dormRooms() as $record) {
-            DormRoom::query()->updateOrCreate(
+            DormRoom::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->occupations() as $record) {
-            Occupation::query()->updateOrCreate(
+            Occupation::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
 
         foreach ($this->studentTags() as $record) {
-            StudentTag::query()->updateOrCreate(
+            StudentTag::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
@@ -67,7 +67,7 @@ class StudentMasterDataSeeder extends Seeder
         ];
 
         foreach ($this->classrooms($references) as $record) {
-            Classroom::query()->updateOrCreate(
+            Classroom::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );

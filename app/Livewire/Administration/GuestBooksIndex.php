@@ -8,6 +8,7 @@ use App\Livewire\Concerns\InteractsWithPerPage;
 use App\Models\GuestBook;
 use App\Models\StaffInstitution;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -40,7 +41,10 @@ class GuestBooksIndex extends Component
                 ->when($this->search !== '', fn ($builder) => $builder->where(fn ($q) => $q->where('pic_name', 'like', '%'.$this->search.'%')->orWhere('purpose', 'like', '%'.$this->search.'%')->orWhere('institution_origin', 'like', '%'.$this->search.'%')))
                 ->latest('visit_date')
                 ->paginate($this->perPage),
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'perPageOptions' => $this->perPageOptions(),
             'stats' => ['total' => GuestBook::query()->count(), 'today' => GuestBook::query()->whereDate('visit_date', now()->toDateString())->count(), 'open' => GuestBook::query()->where('status', AdministrationStatus::Open->value)->count(), 'visitors' => GuestBook::query()->sum('guest_count')],
         ]);

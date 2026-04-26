@@ -32,7 +32,7 @@ class AdministrationModuleSeeder extends Seeder
         ];
 
         foreach ($categories as $category) {
-            InventoryCategory::query()->updateOrCreate(['code' => $category['code']], $category);
+            InventoryCategory::query()->firstOrCreate(['code' => $category['code']], $category);
         }
 
         $laptop = InventoryItem::query()->firstOrCreate(

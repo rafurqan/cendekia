@@ -123,7 +123,7 @@
                         wire:target="{{ $tableLoadingTargets }}"
                     >
                         <option value="">Semua instansi</option>
-                        @foreach ($institutions as $institution)
+                        @foreach ($institutionFilters as $institution)
                             <option value="{{ $institution->id }}">{{ $institution->name }}</option>
                         @endforeach
                     </select>

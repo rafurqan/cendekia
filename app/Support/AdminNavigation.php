@@ -417,6 +417,13 @@ class AdminNavigation
                         'built' => true,
                     ],
                     [
+                        'label' => 'Master Data',
+                        'route' => 'settings.master-data',
+                        'active_routes' => ['settings.master-data'],
+                        'permission' => PermissionName::SettingsView->value,
+                        'built' => true,
+                    ],
+                    [
                         'label' => 'Audit Log',
                         'route' => 'audit-logs.index',
                         'active_routes' => ['audit-logs.*'],

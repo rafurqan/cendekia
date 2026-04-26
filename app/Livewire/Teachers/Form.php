@@ -13,6 +13,7 @@ use App\Models\Teacher;
 use App\Models\TeacherType;
 use App\Repositories\TeacherRepository;
 use App\Services\TeacherManagementService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -97,10 +98,10 @@ class Form extends Component
     public function render(): View
     {
         return view('livewire.teachers.form', [
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'rankGroups' => RankGroup::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'educationLevels' => EducationLevel::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'teacherTypes' => TeacherType::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(StaffInstitution::query(), $this->institutionId),
+            'rankGroups' => MasterDataSelectOptions::forQuery(RankGroup::query(), $this->rankGroupId),
+            'educationLevels' => MasterDataSelectOptions::forQuery(EducationLevel::query(), $this->educationLevelId),
+            'teacherTypes' => MasterDataSelectOptions::forQuery(TeacherType::query(), $this->teacherTypeId),
             'genderOptions' => Gender::options(),
             'statusOptions' => [
                 UserStatus::Active->value => 'Aktif',

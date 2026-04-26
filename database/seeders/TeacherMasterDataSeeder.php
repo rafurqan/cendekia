@@ -10,7 +10,7 @@ class TeacherMasterDataSeeder extends Seeder
     public function run(): void
     {
         foreach ($this->teacherTypes() as $record) {
-            TeacherType::query()->updateOrCreate(
+            TeacherType::query()->firstOrCreate(
                 ['code' => $record['code']],
                 $record,
             );

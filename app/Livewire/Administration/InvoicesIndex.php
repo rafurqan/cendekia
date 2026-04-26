@@ -9,6 +9,7 @@ use App\Models\AdministrationInvoice;
 use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -67,7 +68,15 @@ class InvoicesIndex extends Component
 
         return view('livewire.administration.invoices-index', [
             'invoices' => $query->paginate($this->perPage),
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'institutionFilters' => StaffInstitution::query()
+                ->orderByDesc('is_active')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'students' => Student::query()->orderBy('full_name')->limit(100)->get(),
             'statuses' => AdministrationStatus::options([
                 AdministrationStatus::Draft,

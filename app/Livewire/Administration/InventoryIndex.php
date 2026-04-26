@@ -9,6 +9,7 @@ use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use App\Models\StaffInstitution;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -52,8 +53,19 @@ class InventoryIndex extends Component
 
         return view('livewire.administration.inventory-index', [
             'items' => $items,
-            'categories' => InventoryCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'categoryFilters' => InventoryCategory::query()
+                ->orderByDesc('is_active')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
+            'categories' => MasterDataSelectOptions::forQuery(
+                InventoryCategory::query(),
+                $this->itemForm['category_id'] ?? null,
+            ),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->itemForm['institution_id'] ?? null,
+            ),
             'movements' => InventoryMovement::query()->with('item')->latest()->limit(8)->get(),
             'perPageOptions' => $this->perPageOptions(),
             'stats' => ['items' => InventoryItem::query()->count(), 'stock' => InventoryItem::query()->sum('stock'), 'categories' => InventoryCategory::query()->count(), 'value' => InventoryItem::query()->get()->sum(fn ($item) => (float) $item->unit_price * (int) $item->stock)],

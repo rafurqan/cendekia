@@ -18,6 +18,7 @@ use App\Models\Student;
 use App\Models\StudentTag;
 use App\Repositories\StudentRepository;
 use App\Services\StudentManagementService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -127,13 +128,23 @@ class Form extends Component
     public function render(): View
     {
         return view('livewire.students.form', [
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
-            'gradeLevels' => GradeLevel::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'majors' => Major::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'dormRooms' => DormRoom::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'occupations' => Occupation::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
-            'availableTags' => StudentTag::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(StaffInstitution::query(), $this->institutionId),
+            'academicYears' => MasterDataSelectOptions::forQuery(
+                AcademicYear::query(),
+                $this->academicYearId,
+                [['start_date', 'desc']],
+            ),
+            'gradeLevels' => MasterDataSelectOptions::forQuery(GradeLevel::query(), $this->gradeLevelId),
+            'majors' => MasterDataSelectOptions::forQuery(Major::query(), $this->majorId),
+            'dormRooms' => MasterDataSelectOptions::forQuery(DormRoom::query(), $this->dormRoomId),
+            'occupations' => MasterDataSelectOptions::forQuery(
+                Occupation::query(),
+                array_filter([$this->fatherOccupationId, $this->motherOccupationId]),
+            ),
+            'availableTags' => MasterDataSelectOptions::forQuery(
+                StudentTag::query(),
+                $this->selectedTagIds,
+            ),
             'selectedTags' => $this->selectedTags(),
             'classrooms' => $this->availableClassrooms(),
             'genderOptions' => Gender::options(),
@@ -447,18 +458,17 @@ class Form extends Component
      */
     protected function availableClassrooms(): Collection
     {
-        return Classroom::query()
-            ->active()
-            ->when($this->academicYearId !== '', fn ($query) => $query->where('academic_year_id', $this->academicYearId))
-            ->when($this->gradeLevelId !== '', fn ($query) => $query->where('grade_level_id', $this->gradeLevelId))
-            ->when($this->majorId !== '', fn ($query) => $query->where(function ($classroomQuery): void {
-                $classroomQuery
-                    ->where('major_id', $this->majorId)
-                    ->orWhereNull('major_id');
-            }))
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        return MasterDataSelectOptions::forQuery(
+            Classroom::query()
+                ->when($this->academicYearId !== '', fn ($query) => $query->where('academic_year_id', $this->academicYearId))
+                ->when($this->gradeLevelId !== '', fn ($query) => $query->where('grade_level_id', $this->gradeLevelId))
+                ->when($this->majorId !== '', fn ($query) => $query->where(function ($classroomQuery): void {
+                    $classroomQuery
+                        ->where('major_id', $this->majorId)
+                        ->orWhereNull('major_id');
+                })),
+            $this->classroomId,
+        );
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\AdministrationInvoice;
 use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Services\AdministrationService;
+use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -41,7 +42,10 @@ class InvoiceCreateIndex extends Component
     public function render(): View
     {
         return view('livewire.administration.invoice-create-index', [
-            'institutions' => StaffInstitution::query()->orderBy('sort_order')->get(),
+            'institutions' => MasterDataSelectOptions::forQuery(
+                StaffInstitution::query(),
+                $this->form['institution_id'] ?? null,
+            ),
             'students' => Student::query()->orderBy('full_name')->limit(100)->get(),
             'recentInvoices' => AdministrationInvoice::query()->latest()->limit(8)->get(),
         ]);

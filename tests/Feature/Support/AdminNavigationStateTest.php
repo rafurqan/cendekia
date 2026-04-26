@@ -45,6 +45,15 @@ class AdminNavigationStateTest extends TestCase
         $this->assertTrue($features->get('Transaksi')['is_current']);
     }
 
+    public function test_system_navigation_marks_master_data_route_as_current(): void
+    {
+        $systemModule = $this->module('system', 'settings.master-data');
+        $features = collect($systemModule['features'])->keyBy('label');
+
+        $this->assertTrue($features->has('Master Data'));
+        $this->assertTrue($features->get('Master Data')['is_current']);
+    }
+
     public function test_academic_navigation_keeps_built_routes_and_ocr_reference_items_visible(): void
     {
         $academicModule = $this->module('academic', 'academic.attendances.subjects');
