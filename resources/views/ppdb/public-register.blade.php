@@ -12,6 +12,7 @@
         $mediaDisk = (string) config('cendekia.storage.media_disk', 'public');
         $logoUrl = filled($setting->logo_path) ? \Illuminate\Support\Facades\Storage::disk($mediaDisk)->url($setting->logo_path) : null;
         $formStepCount = count($formSections);
+        $paymentPreviewComponents = collect(data_get($paymentPreview, 'components', []));
     @endphp
     <body class="min-h-screen bg-[linear-gradient(180deg,_#f8fdff_0%,_#eff7fb_36%,_#f8fcff_100%)] font-sans text-slate-900 antialiased">
         <div class="relative overflow-hidden">
@@ -44,71 +45,165 @@
             </header>
 
             <main class="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
-                <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-                    <section class="rounded-[2rem] border border-slate-200 bg-white shadow-lg shadow-sky-900/5">
-                        <div class="border-b border-slate-200 px-6 py-5">
-                            <h2 class="text-2xl font-semibold text-slate-900">Isi Form Pendaftaran</h2>
-                            <p class="mt-2 text-sm leading-6 text-slate-500">Lengkapi data pendaftaran secara bertahap. Pastikan informasi yang diisi sesuai dokumen resmi dan nomor kontak yang aktif.</p>
-                        </div>
+                <form action="{{ route('ppdb.public.register.store', $institution->code) }}" method="POST" enctype="multipart/form-data" data-ppdb-wizard-form>
+                    @csrf
+                    <div class="hidden" aria-hidden="true">
+                        <label for="company-website">Company website</label>
+                        <input id="company-website" type="text" name="company_website" value="" tabindex="-1" autocomplete="off">
+                    </div>
 
-                        <div class="px-6 py-6">
-                            @if (session('ppdb_registration_success'))
-                                <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
-                                    <div class="font-semibold">Pendaftaran berhasil dikirim.</div>
-                                    <div class="mt-1">Nomor pendaftaran: <span class="font-semibold">{{ data_get(session('ppdb_registration_success'), 'registration_number') }}</span></div>
-                                    <div class="mt-1">Nama pendaftar: {{ data_get(session('ppdb_registration_success'), 'applicant_name') }}</div>
-                                </div>
-                            @endif
-
-                            @if ($errors->has('registration'))
-                                <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
-                                    {{ $errors->first('registration') }}
-                                </div>
-                            @endif
-
-                            @if (! $isRegistrationOpen)
-                                <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-                                    Status PPDB untuk instansi ini belum aktif. Form pendaftaran belum dapat dikirim.
-                                </div>
-                            @endif
-
-                            <form action="{{ route('ppdb.public.register.store', $institution->code) }}" method="POST" enctype="multipart/form-data" class="mt-6 space-y-8" data-ppdb-wizard-form>
-                                @csrf
-                                <div class="hidden" aria-hidden="true">
-                                    <label for="company-website">Company website</label>
-                                    <input id="company-website" type="text" name="company_website" value="" tabindex="-1" autocomplete="off">
-                                </div>
-
-                                <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                        <div>
-                                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Langkah <span data-current-step>1</span> dari {{ $formStepCount }}</p>
-                                            <h3 class="mt-1 text-lg font-semibold text-slate-900" data-current-step-title>{{ $formSections[0]['title'] ?? 'Pendaftaran' }}</h3>
-                                        </div>
-                                        <div class="rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
-                                            <span data-completed-step>0</span> selesai
-                                        </div>
+                    <div class="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+                        <aside class="space-y-4 lg:sticky lg:top-6">
+                            <section class="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-lg shadow-sky-900/5">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Langkah <span data-current-step>1</span> dari {{ $formStepCount }}</p>
+                                        <h2 class="mt-1 text-lg font-semibold text-slate-900" data-current-step-title>{{ $formSections[0]['title'] ?? 'Pendaftaran' }}</h2>
                                     </div>
-
-                                    <ol class="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3" data-wizard-steps>
-                                        @foreach ($formSections as $stepIndex => $section)
-                                            <li>
-                                                <button
-                                                    type="button"
-                                                    class="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-left text-sm transition hover:border-emerald-300"
-                                                    data-wizard-step-button
-                                                    data-step-index="{{ $stepIndex }}"
-                                                >
-                                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600" data-step-number>{{ $stepIndex + 1 }}</span>
-                                                    <span class="min-w-0">
-                                                        <span class="block truncate font-semibold text-slate-800">{{ $section['title'] }}</span>
-                                                        <span class="block text-xs text-slate-500">Langkah {{ $stepIndex + 1 }}</span>
-                                                    </span>
-                                                </button>
-                                            </li>
-                                        @endforeach
-                                    </ol>
+                                    <div class="shrink-0 rounded-full bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-600">
+                                        <span data-completed-step>0</span> selesai
+                                    </div>
                                 </div>
+
+                                <ol class="mt-4 flex gap-2 overflow-x-auto pb-1 lg:max-h-[28rem] lg:flex-col lg:overflow-y-auto lg:overflow-x-visible lg:pb-0" data-wizard-steps>
+                                    @foreach ($formSections as $stepIndex => $section)
+                                        <li class="min-w-[14rem] lg:min-w-0">
+                                            <button
+                                                type="button"
+                                                class="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-left text-sm transition hover:border-emerald-300"
+                                                data-wizard-step-button
+                                                data-step-index="{{ $stepIndex }}"
+                                            >
+                                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600" data-step-number>{{ $stepIndex + 1 }}</span>
+                                                <span class="min-w-0">
+                                                    <span class="block truncate font-semibold text-slate-800">{{ $section['title'] }}</span>
+                                                    <span class="block text-xs text-slate-500">Langkah {{ $stepIndex + 1 }}</span>
+                                                </span>
+                                            </button>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </section>
+
+                            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <h3 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Ringkasan</h3>
+                                <dl class="mt-4 space-y-3 text-sm">
+                                    <div>
+                                        <dt class="font-semibold text-slate-500">Instansi</dt>
+                                        <dd class="mt-1 text-slate-900">{{ $institution->name }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="font-semibold text-slate-500">Tahun Ajaran</dt>
+                                        <dd class="mt-1 text-slate-900">{{ $setting->academicYear?->name ?? 'Belum dipilih' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="font-semibold text-slate-500">PIC Pendaftaran</dt>
+                                        <dd class="mt-1 text-slate-900">{{ $setting->registration_contact_name ?: 'Panitia PPDB' }}</dd>
+                                        <dd class="text-slate-600">{{ $setting->registration_contact_phone ?: '-' }}</dd>
+                                    </div>
+                                </dl>
+                            </section>
+
+                            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
+                                <h3 class="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Biaya PPDB</h3>
+                                <dl class="mt-4 space-y-3 text-sm">
+                                    <div>
+                                        <dt class="font-semibold text-emerald-700">Gelombang aktif</dt>
+                                        <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'schedule_name', '-') }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="font-semibold text-emerald-700">Nominal</dt>
+                                        <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'amount', 0), 0, ',', '.') }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="font-semibold text-emerald-700">Minimum pembayaran</dt>
+                                        <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'minimum_payment', 0), 0, ',', '.') }}</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="mt-4 border-t border-emerald-200 pt-4">
+                                    <div class="text-sm font-semibold text-emerald-800">Komposisi pembayaran</div>
+                                    <div class="mt-3 space-y-2 text-sm">
+                                        @forelse ($paymentPreviewComponents as $component)
+                                            <div class="rounded-xl bg-white/70 px-3 py-2">
+                                                <div class="flex items-start justify-between gap-3">
+                                                    <div>
+                                                        <div class="font-medium text-emerald-950">{{ $component['label'] ?? 'Biaya PPDB' }}</div>
+                                                        @if (filled($component['description'] ?? null))
+                                                            <div class="mt-0.5 text-xs text-emerald-700">{{ $component['description'] }}</div>
+                                                        @endif
+                                                    </div>
+                                                    <div class="shrink-0 font-semibold text-emerald-950">Rp {{ number_format((int) ($component['amount'] ?? 0), 0, ',', '.') }}</div>
+                                                </div>
+                                            </div>
+                                        @empty
+                                            <p class="text-sm text-emerald-800">Belum ada biaya yang aktif pada gelombang saat ini.</p>
+                                        @endforelse
+                                    </div>
+                                    @if (filled(data_get($paymentPreview, 'notes')))
+                                        <p class="mt-3 text-xs leading-5 text-emerald-800">{{ data_get($paymentPreview, 'notes') }}</p>
+                                    @endif
+                                </div>
+                            </section>
+
+                            <section class="rounded-2xl border border-cyan-200 bg-cyan-50 p-5 shadow-sm">
+                                <h3 class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-800">Catatan</h3>
+                                <p class="mt-3 text-sm leading-6 text-cyan-800">Siapkan dokumen identitas, nomor kontak aktif, dan berkas pendukung sebelum mengirim pendaftaran.</p>
+                            </section>
+                        </aside>
+
+                        <section class="scroll-mt-6 rounded-[2rem] border border-slate-200 bg-white shadow-lg shadow-sky-900/5" data-wizard-content>
+                            <div class="border-b border-slate-200 px-6 py-5">
+                                <h2 class="text-2xl font-semibold text-slate-900">Isi Form Pendaftaran</h2>
+                                <p class="mt-2 text-sm leading-6 text-slate-500">Lengkapi data pendaftaran secara bertahap. Pastikan informasi yang diisi sesuai dokumen resmi dan nomor kontak yang aktif.</p>
+                            </div>
+
+                            <div class="space-y-8 px-6 py-6">
+                                @if (session('ppdb_registration_success'))
+                                    @php
+                                        $successPaymentComponents = collect(data_get(session('ppdb_registration_success'), 'payment_components', []));
+                                    @endphp
+                                    <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
+                                        <div class="font-semibold">Pendaftaran berhasil dikirim.</div>
+                                        <div class="mt-1">Nomor pendaftaran: <span class="font-semibold">{{ data_get(session('ppdb_registration_success'), 'registration_number') }}</span></div>
+                                        @if (filled(data_get(session('ppdb_registration_success'), 'invoice_number')))
+                                            <div class="mt-1">Nomor invoice: <span class="font-semibold">{{ data_get(session('ppdb_registration_success'), 'invoice_number') }}</span></div>
+                                        @endif
+                                        <div class="mt-1">Nama pendaftar: {{ data_get(session('ppdb_registration_success'), 'applicant_name') }}</div>
+                                        <div class="mt-3 rounded-xl bg-white/70 px-4 py-3">
+                                            <div class="font-semibold">Tagihan PPDB</div>
+                                            <div class="mt-1">Total: <span class="font-semibold">Rp {{ number_format((int) data_get(session('ppdb_registration_success'), 'payment_amount', 0), 0, ',', '.') }}</span></div>
+                                            <div class="mt-1">Minimum pembayaran: Rp {{ number_format((int) data_get(session('ppdb_registration_success'), 'minimum_payment_amount', 0), 0, ',', '.') }}</div>
+                                            @if ($successPaymentComponents->isNotEmpty())
+                                                <div class="mt-3 space-y-1">
+                                                    @foreach ($successPaymentComponents as $component)
+                                                        <div class="flex items-start justify-between gap-3">
+                                                            <span>{{ $component['label'] ?? 'Biaya PPDB' }}</span>
+                                                            <span class="font-medium">Rp {{ number_format((int) ($component['amount'] ?? 0), 0, ',', '.') }}</span>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                        @if (filled(data_get(session('ppdb_registration_success'), 'invoice_url')))
+                                            <a href="{{ data_get(session('ppdb_registration_success'), 'invoice_url') }}" class="mt-4 inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                                                Lihat Invoice
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                @if ($errors->has('registration'))
+                                    <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
+                                        {{ $errors->first('registration') }}
+                                    </div>
+                                @endif
+
+                                @if (! $isRegistrationOpen)
+                                    <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+                                        Status PPDB untuk instansi ini belum aktif. Form pendaftaran belum dapat dikirim.
+                                    </div>
+                                @endif
 
                                 <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 hidden" data-step-error>
                                     Lengkapi field wajib pada langkah ini sebelum melanjutkan.
@@ -123,10 +218,49 @@
                                             @endif
                                         </div>
 
+                                        @if (($section['id'] ?? '') === 'pembayaran')
+                                            <div class="border-b border-slate-200 bg-cyan-50 px-5 py-5">
+                                                <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+                                                    <div>
+                                                        <div class="text-sm font-semibold text-cyan-950">Komposisi tagihan</div>
+                                                        <div class="mt-3 space-y-2 text-sm">
+                                                            @forelse ($paymentPreviewComponents as $component)
+                                                                <div class="flex flex-col gap-1 rounded-xl bg-white px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+                                                                    <div>
+                                                                        <div class="font-medium text-slate-900">{{ $component['label'] ?? 'Biaya PPDB' }}</div>
+                                                                        @if (filled($component['description'] ?? null))
+                                                                            <div class="mt-0.5 text-xs text-slate-500">{{ $component['description'] }}</div>
+                                                                        @endif
+                                                                    </div>
+                                                                    <div class="font-semibold text-slate-900">Rp {{ number_format((int) ($component['amount'] ?? 0), 0, ',', '.') }}</div>
+                                                                </div>
+                                                            @empty
+                                                                <p class="text-sm text-cyan-800">Belum ada biaya yang aktif pada gelombang saat ini.</p>
+                                                            @endforelse
+                                                        </div>
+                                                    </div>
+                                                    <dl class="rounded-xl bg-white px-4 py-3 text-sm">
+                                                        <div>
+                                                            <dt class="font-medium text-cyan-700">Total tagihan</dt>
+                                                            <dd class="mt-1 font-semibold text-cyan-950">Rp {{ number_format((int) data_get($paymentPreview, 'amount', 0), 0, ',', '.') }}</dd>
+                                                        </div>
+                                                        <div class="mt-3">
+                                                            <dt class="font-medium text-cyan-700">Minimum bayar</dt>
+                                                            <dd class="mt-1 font-semibold text-cyan-950">Rp {{ number_format((int) data_get($paymentPreview, 'minimum_payment', 0), 0, ',', '.') }}</dd>
+                                                        </div>
+                                                    </dl>
+                                                </div>
+                                            </div>
+                                        @endif
+
                                         <div class="grid gap-5 px-5 py-5 lg:grid-cols-2">
                                             @foreach ($section['fields'] as $field)
                                                 @php
-                                                    $fieldOldValue = old('values.'.$field['key'], $field['key'] === 'filled_by' ? 'self' : '');
+                                                    $fieldOldValue = old('values.'.$field['key'], match ($field['key']) {
+                                                        'filled_by' => 'self',
+                                                        'preferred_payment_method' => 'Tunai',
+                                                        default => '',
+                                                    });
                                                     $isConditionallyVisible = is_array($field['visibility_when'] ?? null);
                                                     $isConditionallyRequired = is_array($field['required_when'] ?? null);
                                                 @endphp
@@ -281,68 +415,10 @@
                                         </button>
                                     </div>
                                 </div>
-                            </form>
-                        </div>
-                    </section>
-
-                    <aside class="space-y-6">
-                        <section class="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-lg shadow-sky-900/5">
-                            <h3 class="text-lg font-semibold text-slate-900">Ringkasan Instansi</h3>
-                            <dl class="mt-5 space-y-4 text-sm">
-                                <div>
-                                    <dt class="font-semibold text-slate-500">Instansi</dt>
-                                    <dd class="mt-1 text-slate-900">{{ $institution->name }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-slate-500">Tahun Ajaran</dt>
-                                    <dd class="mt-1 text-slate-900">{{ $setting->academicYear?->name ?? 'Belum dipilih' }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-slate-500">PIC Pendaftaran</dt>
-                                    <dd class="mt-1 text-slate-900">{{ $setting->registration_contact_name ?: 'Panitia PPDB' }}</dd>
-                                    <dd class="text-slate-600">{{ $setting->registration_contact_phone ?: '-' }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-slate-500">Email</dt>
-                                    <dd class="mt-1 text-slate-900">{{ $setting->school_email ?: '-' }}</dd>
-                                </div>
-                            </dl>
+                            </div>
                         </section>
-
-                        <section class="rounded-[2rem] border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
-                            <h3 class="text-lg font-semibold text-emerald-900">Ringkasan Biaya PPDB</h3>
-                            <dl class="mt-4 space-y-3 text-sm">
-                                <div>
-                                    <dt class="font-semibold text-emerald-700">Gelombang aktif</dt>
-                                    <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'schedule_name', '-') }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-emerald-700">Jenis biaya</dt>
-                                    <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'billing_type_name', 'Biaya Pendaftaran') }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-emerald-700">Nominal</dt>
-                                    <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'amount', 0)) }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-emerald-700">Minimum pembayaran</dt>
-                                    <dd class="mt-1 text-emerald-900">Rp {{ number_format((int) data_get($paymentPreview, 'minimum_payment', 0)) }}</dd>
-                                </div>
-                                @if (filled(data_get($paymentPreview, 'notes')))
-                                    <div>
-                                        <dt class="font-semibold text-emerald-700">Catatan</dt>
-                                        <dd class="mt-1 text-emerald-900">{{ data_get($paymentPreview, 'notes') }}</dd>
-                                    </div>
-                                @endif
-                            </dl>
-                        </section>
-
-                        <section class="rounded-[2rem] border border-cyan-200 bg-cyan-50 p-6 shadow-sm">
-                            <h3 class="text-lg font-semibold text-cyan-900">Catatan</h3>
-                            <p class="mt-3 text-sm leading-6 text-cyan-800">Siapkan dokumen identitas, nomor kontak aktif, dan berkas pendukung sebelum mengirim pendaftaran.</p>
-                        </section>
-                    </aside>
-                </div>
+                    </div>
+                </form>
             </main>
         </div>
         <script>
@@ -373,6 +449,7 @@
                 const completedStepText = form.querySelector('[data-completed-step]');
                 const currentStepTitle = form.querySelector('[data-current-step-title]');
                 const stepError = form.querySelector('[data-step-error]');
+                const wizardContent = form.querySelector('[data-wizard-content]');
                 let activeStep = 0;
 
                 const fieldValue = (key) => {
@@ -439,7 +516,7 @@
                     return false;
                 };
 
-                const showStep = (nextStep) => {
+                const showStep = (nextStep, shouldScroll = false) => {
                     activeStep = Math.max(0, Math.min(nextStep, panels.length - 1));
                     clearStepError();
                     updateConditionalFields();
@@ -460,6 +537,7 @@
                         number?.classList.toggle('text-white', isActive || isDone);
                         number?.classList.toggle('bg-slate-100', !(isActive || isDone));
                         number?.classList.toggle('text-slate-600', !(isActive || isDone));
+                        button.setAttribute('aria-current', isActive ? 'step' : 'false');
                     });
 
                     if (currentStepText) {
@@ -483,6 +561,10 @@
                     nextButton?.classList.toggle('hidden', activeStep === panels.length - 1);
                     nextButton?.classList.toggle('inline-flex', activeStep !== panels.length - 1);
                     submitButton?.classList.toggle('hidden', activeStep !== panels.length - 1);
+
+                    if (shouldScroll) {
+                        wizardContent?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 };
 
                 form.addEventListener('change', (event) => {
@@ -493,24 +575,24 @@
 
                 nextButton?.addEventListener('click', () => {
                     if (validateCurrentPanel()) {
-                        showStep(activeStep + 1);
+                        showStep(activeStep + 1, true);
                     }
                 });
 
-                prevButton?.addEventListener('click', () => showStep(activeStep - 1));
+                prevButton?.addEventListener('click', () => showStep(activeStep - 1, true));
 
                 stepButtons.forEach((button) => {
                     button.addEventListener('click', () => {
                         const targetStep = Number(button.dataset.stepIndex || '0');
 
                         if (targetStep <= activeStep) {
-                            showStep(targetStep);
+                            showStep(targetStep, true);
 
                             return;
                         }
 
                         if (targetStep === activeStep + 1 && validateCurrentPanel()) {
-                            showStep(targetStep);
+                            showStep(targetStep, true);
                         }
                     });
                 });

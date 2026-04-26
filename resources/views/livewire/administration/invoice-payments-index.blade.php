@@ -1,4 +1,8 @@
 <div class="space-y-6">
+    @php
+        $tableLoadingTargets = 'search,perPage,gotoPage,nextPage,previousPage';
+    @endphp
+
     <section class="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <x-admin.stat-card label="Transaksi Aktif" :value="number_format($stats['records'])" />
         <x-admin.stat-card label="Dibatalkan" :value="number_format($stats['voided'])" tone="amber" />
@@ -26,9 +30,16 @@
                         wire:model.live.debounce.300ms="search"
                         placeholder="Cari invoice, metode, catatan"
                         class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
                     >
 
-                    <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                    <select
+                        wire:model.live="perPage"
+                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    >
                         @foreach ($perPageOptions as $option)
                             <option value="{{ $option }}">{{ $option }} baris</option>
                         @endforeach
@@ -37,85 +48,93 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Invoice</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Siswa/Instansi</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Pembayaran</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Metode</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Tanggal</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Status</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Audit</th>
-                        @if ($canManagePayments)
-                            <th class="px-6 py-3 text-right font-semibold text-slate-600">Aksi</th>
-                        @endif
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                    @forelse ($payments as $payment)
-                        <tr @class(['bg-amber-50/50' => filled($payment->voided_at)]) wire:key="invoice-payment-{{ $payment->id }}">
-                            <td class="px-6 py-4 align-top">
-                                <div class="font-medium text-slate-900">{{ $payment->invoice?->title ?? '-' }}</div>
-                                <div class="mt-1 text-xs text-slate-500">{{ $payment->invoice?->invoice_number ?? '-' }}</div>
-                            </td>
-                            <td class="px-6 py-4 align-top">
-                                <div class="text-slate-900">{{ $payment->invoice?->student?->full_name ?? 'Tanpa siswa spesifik' }}</div>
-                                <div class="mt-1 text-xs text-slate-500">{{ $payment->invoice?->institution?->name ?? 'Umum' }}</div>
-                            </td>
-                            <td class="px-6 py-4 align-top font-semibold text-slate-900">
-                                Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
-                            </td>
-                            <td class="px-6 py-4 align-top text-slate-600">{{ $payment->payment_method ?: '-' }}</td>
-                            <td class="px-6 py-4 align-top text-slate-600">{{ $payment->paid_at?->format('d M Y H:i') ?? '-' }}</td>
-                            <td class="px-6 py-4 align-top">
-                                @if (filled($payment->voided_at))
-                                    <x-admin.status-badge tone="warning">Dibatalkan</x-admin.status-badge>
-                                @else
-                                    <x-admin.status-badge tone="success">Aktif</x-admin.status-badge>
+        <div class="relative">
+            <div wire:loading.remove wire:target="{{ $tableLoadingTargets }}">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Invoice</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Siswa/Instansi</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Pembayaran</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Metode</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Tanggal</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Status</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Audit</th>
+                                @if ($canManagePayments)
+                                    <th class="px-6 py-3 text-right font-semibold text-slate-600">Aksi</th>
                                 @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse ($payments as $payment)
+                                <tr @class(['bg-amber-50/50' => filled($payment->voided_at)]) wire:key="invoice-payment-{{ $payment->id }}">
+                                    <td class="px-6 py-4 align-top">
+                                        <div class="font-medium text-slate-900">{{ $payment->invoice?->title ?? '-' }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">{{ $payment->invoice?->invoice_number ?? '-' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 align-top">
+                                        <div class="text-slate-900">{{ $payment->invoice?->student?->full_name ?? 'Tanpa siswa spesifik' }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">{{ $payment->invoice?->institution?->name ?? 'Umum' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 align-top font-semibold text-slate-900">
+                                        Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
+                                    </td>
+                                    <td class="px-6 py-4 align-top text-slate-600">{{ $payment->payment_method ?: '-' }}</td>
+                                    <td class="px-6 py-4 align-top text-slate-600">{{ $payment->paid_at?->format('d M Y H:i') ?? '-' }}</td>
+                                    <td class="px-6 py-4 align-top">
+                                        @if (filled($payment->voided_at))
+                                            <x-admin.status-badge tone="warning">Dibatalkan</x-admin.status-badge>
+                                        @else
+                                            <x-admin.status-badge tone="success">Aktif</x-admin.status-badge>
+                                        @endif
 
-                                <div class="mt-2 text-xs text-slate-500">
-                                    Tagihan: {{ $payment->invoice?->status?->label() ?? '-' }}
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 align-top text-xs text-slate-500">
-                                <div>Dicatat: {{ $payment->recorder?->name ?? '-' }}</div>
-                                @if (filled($payment->voided_at))
-                                    <div class="mt-1 text-amber-700">Batal: {{ $payment->voided_at?->format('d M Y H:i') }}</div>
-                                    <div class="mt-1 max-w-xs text-slate-600">{{ $payment->void_reason }}</div>
-                                @endif
-                            </td>
-                            @if ($canManagePayments)
-                                <td class="px-6 py-4 align-top text-right">
-                                    @if (blank($payment->voided_at))
-                                        <button
-                                            type="button"
-                                            wire:click="confirmVoidPayment('{{ $payment->id }}')"
-                                            class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
-                                        >
-                                            Batalkan
-                                        </button>
-                                    @else
-                                        <span class="text-xs text-slate-400">Terkunci</span>
+                                        <div class="mt-2 text-xs text-slate-500">
+                                            Tagihan: {{ $payment->invoice?->status?->label() ?? '-' }}
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 align-top text-xs text-slate-500">
+                                        <div>Dicatat: {{ $payment->recorder?->name ?? '-' }}</div>
+                                        @if (filled($payment->voided_at))
+                                            <div class="mt-1 text-amber-700">Batal: {{ $payment->voided_at?->format('d M Y H:i') }}</div>
+                                            <div class="mt-1 max-w-xs text-slate-600">{{ $payment->void_reason }}</div>
+                                        @endif
+                                    </td>
+                                    @if ($canManagePayments)
+                                        <td class="px-6 py-4 align-top text-right">
+                                            @if (blank($payment->voided_at))
+                                                <button
+                                                    type="button"
+                                                    wire:click="confirmVoidPayment('{{ $payment->id }}')"
+                                                    class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
+                                                >
+                                                    Batalkan
+                                                </button>
+                                            @else
+                                                <span class="text-xs text-slate-400">Terkunci</span>
+                                            @endif
+                                        </td>
                                     @endif
-                                </td>
-                            @endif
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ $canManagePayments ? 8 : 7 }}" class="px-6 py-12 text-center text-sm text-slate-500">
-                                Belum ada pembayaran.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="{{ $canManagePayments ? 8 : 7 }}" class="px-6 py-12 text-center text-sm text-slate-500">
+                                        Belum ada pembayaran.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-        <div class="border-t border-slate-200 px-6 py-4">
-            {{ $payments->links() }}
+                <div class="border-t border-slate-200 px-6 py-4">
+                    {{ $payments->links() }}
+                </div>
+            </div>
+
+            <div class="p-6" wire:loading.block wire:target="{{ $tableLoadingTargets }}">
+                <x-admin.table-skeleton rows="6" :columns="$canManagePayments ? 8 : 7" class="shadow-none" />
+            </div>
         </div>
     </section>
 

@@ -12,6 +12,8 @@
             dipakai.
         </section>
     @else
+        <x-admin.loading-overlay viewport target="{{ $this->settingsLoadingTargets() }}" />
+
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                 <div>
@@ -113,8 +115,6 @@
                 </div>
 
                 <section class="relative rounded-3xl border border-slate-200 bg-white shadow-sm">
-                    <x-admin.loading-overlay viewport target="applyAnalyticsFilters" />
-
                     <div class="border-b border-slate-200 px-6 py-5">
                         <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                             <div>
@@ -211,8 +211,6 @@
             </section>
         @elseif ($activeTab === 'profil')
             <section class="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <x-admin.loading-overlay viewport target="saveProfile,removeLogo" />
-
                 <form wire:submit="saveProfile" class="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
                     <div class="rounded-3xl border border-slate-200 bg-slate-50/80 p-5">
                         <div class="flex flex-col items-center gap-4 text-center">
@@ -400,14 +398,12 @@
         @elseif ($activeTab === 'beranda')
             <section class="space-y-4">
                 <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <x-admin.loading-overlay viewport target="saveHomepageStepForm,saveHomepage,removeHomepageStep" />
-
                     <div class="border-b border-slate-200 px-6 py-5">
                         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                             <div>
                                 <h3 class="text-lg font-semibold text-slate-900">Alur Pendaftaran</h3>
-                                <p class="mt-1 text-sm text-slate-500">Setiap instansi memiliki daftar tahap sendiri.
-                                    Urutan otomatis mengikuti susunan item yang tersimpan.</p>
+                                <p class="mt-1 text-sm text-slate-500">Tahapan ini menjadi sumber status pendaftaran
+                                    pada Data Pendaftar dan halaman cek status publik.</p>
                             </div>
 
                             @if ($canUpdate)
@@ -428,7 +424,7 @@
                                         <th class="px-6 py-3 text-left font-semibold text-slate-600">Nama</th>
                                         <th class="px-6 py-3 text-left font-semibold text-slate-600">Deskripsi</th>
                                         <th class="px-6 py-3 text-left font-semibold text-slate-600">Ilustrasi</th>
-                                        <th class="px-6 py-3 text-center font-semibold text-slate-600">Tampilkan</th>
+                                        <th class="px-6 py-3 text-center font-semibold text-slate-600">Status</th>
                                         <th class="px-6 py-3 text-right font-semibold text-slate-600">Aksi</th>
                                     </tr>
                                 </thead>
@@ -467,14 +463,14 @@
                                                             :wire:model="'homepageSteps.'.$actualIndex.'.is_visible'"
                                                             :checked="(bool) ($homepageSteps[$actualIndex][
                                                                 'is_visible'
-                                                            ] ?? false)" on-label="Tampil" off-label="Sembunyi"
+                                                            ] ?? false)" on-label="Aktif" off-label="Nonaktif"
                                                             :show-label="false" />
                                                     @else
                                                         <x-admin.status-badge :tone="(bool) ($homepageSteps[$actualIndex]['is_visible'] ??
                                                             false)
                                                             ? 'success'
                                                             : 'neutral'">
-                                                            {{ (bool) ($homepageSteps[$actualIndex]['is_visible'] ?? false) ? 'Tampil' : 'Sembunyi' }}
+                                                            {{ (bool) ($homepageSteps[$actualIndex]['is_visible'] ?? false) ? 'Aktif' : 'Nonaktif' }}
                                                         </x-admin.status-badge>
                                                     @endif
                                                 @endif
@@ -517,6 +513,15 @@
                                         <input type="text" wire:model="homepageStepForm.name"
                                             class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
                                         @error('homepageStepForm.name')
+                                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-2 block text-sm font-medium text-slate-700">Urutan</label>
+                                        <input type="number" min="1" wire:model="homepageStepForm.order"
+                                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                        @error('homepageStepForm.order')
                                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                         @enderror
                                     </div>
@@ -579,12 +584,12 @@
                                     <div
                                         class="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3">
                                         <div>
-                                            <div class="text-sm font-medium text-slate-900">Tampilkan di Website</div>
-                                            <p class="text-xs text-slate-500">Kontrol tampil item pada landing page
-                                                publik.</p>
+                                            <div class="text-sm font-medium text-slate-900">Status Aktif</div>
+                                            <p class="text-xs text-slate-500">Tahapan aktif tampil di website publik
+                                                dan dipakai pada cek status pendaftaran.</p>
                                         </div>
-                                        <x-admin.toggle wire:model="homepageStepForm.is_visible" on-label="Tampil"
-                                            off-label="Sembunyi" />
+                                        <x-admin.toggle wire:model="homepageStepForm.is_visible" on-label="Aktif"
+                                            off-label="Nonaktif" />
                                     </div>
 
                                     @if ($canUpdate)
@@ -623,8 +628,6 @@
                 </div>
 
                 <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <x-admin.loading-overlay viewport target="saveScheduleForm,saveSchedules,removeSchedule" />
-
                     <div class="border-b border-slate-200 px-6 py-5">
                         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                             <div>
@@ -911,9 +914,6 @@
             </section>
         @elseif ($activeTab === 'status-kustom')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport
-                    target="saveCustomStatusForm,saveCustomStatuses,removeCustomStatus" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
@@ -1048,8 +1048,6 @@
             </section>
         @elseif ($activeTab === 'formulir-standar')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport target="saveStandardForm" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Formulir Standar</h3>
                     <p class="mt-1 text-sm text-slate-500">Field bawaan yang akan muncul di form pendaftaran PPDB
@@ -1136,8 +1134,6 @@
             </section>
         @elseif ($activeTab === 'formulir-kustom')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport target="saveCustomFormField,saveCustomForm,removeCustomFormField" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
@@ -1319,9 +1315,6 @@
             </section>
         @elseif ($activeTab === 'program-khusus')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport
-                    target="saveAdmissionPathForm,saveEducationProgramForm,saveFeeTypeForm,saveSpecialPrograms,removeAdmissionPath,removeEducationProgram,removeFeeType" />
-
                 <div class="grid gap-6 px-6 py-6 xl:grid-cols-2">
                     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div class="border-b border-slate-200 px-6 py-5">
@@ -1667,9 +1660,6 @@
             </section>
         @elseif ($activeTab === 'persyaratan')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport
-                    target="saveRequirementBlockForm,saveRequirementSection,removeRequirementBlock" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
@@ -1711,10 +1701,12 @@
 
                                 @if (($requirementBlockForm['type'] ?? 'text') === 'text')
                                     <div>
-                                        <label class="mb-2 block text-sm font-medium text-slate-700">Konten
-                                            Teks</label>
-                                        <textarea wire:model="requirementBlockForm.content" rows="8"
-                                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"></textarea>
+                                        <label class="mb-2 block text-sm font-medium text-slate-700">Konten</label>
+                                        <x-admin.rich-text-editor
+                                            wire:model="requirementBlockForm.content"
+                                            :value="$requirementBlockForm['content'] ?? ''"
+                                            placeholder="Tulis persyaratan pendaftaran, daftar dokumen, atau catatan penting."
+                                        />
                                         @error('requirementBlockForm.content')
                                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                         @enderror
@@ -1775,8 +1767,9 @@
                                         alt="Blok persyaratan"
                                         class="mt-4 w-full rounded-2xl border border-slate-200 object-cover">
                                 @else
-                                    <div class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">
-                                        {{ $block['content'] }}</div>
+                                    <div class="ppdb-rich-content mt-4 text-sm leading-7 text-slate-700">
+                                        {!! \App\Support\Ppdb\RichTextContent::render($block['content'] ?? '') !!}
+                                    </div>
                                 @endif
                             </article>
                         @empty
@@ -1802,9 +1795,6 @@
             </section>
         @elseif ($activeTab === 'informasi')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport
-                    target="saveInformationBlockForm,saveInformationSection,removeInformationBlock" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
@@ -1846,10 +1836,12 @@
 
                                 @if (($informationBlockForm['type'] ?? 'text') === 'text')
                                     <div>
-                                        <label class="mb-2 block text-sm font-medium text-slate-700">Konten
-                                            Teks</label>
-                                        <textarea wire:model="informationBlockForm.content" rows="8"
-                                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"></textarea>
+                                        <label class="mb-2 block text-sm font-medium text-slate-700">Konten</label>
+                                        <x-admin.rich-text-editor
+                                            wire:model="informationBlockForm.content"
+                                            :value="$informationBlockForm['content'] ?? ''"
+                                            placeholder="Tulis informasi gelombang, kontak panitia, pengumuman, atau tautan penting."
+                                        />
                                         @error('informationBlockForm.content')
                                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                         @enderror
@@ -1910,8 +1902,9 @@
                                         alt="Blok informasi"
                                         class="mt-4 w-full rounded-2xl border border-slate-200 object-cover">
                                 @else
-                                    <div class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">
-                                        {{ $block['content'] }}</div>
+                                    <div class="ppdb-rich-content mt-4 text-sm leading-7 text-slate-700">
+                                        {!! \App\Support\Ppdb\RichTextContent::render($block['content'] ?? '') !!}
+                                    </div>
                                 @endif
                             </article>
                         @empty
@@ -1937,9 +1930,6 @@
             </section>
         @elseif ($activeTab === 'daftar-ulang')
             <section class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <x-admin.loading-overlay viewport
-                    target="saveReRegistrationFeeForm,saveReRegistration,removeReRegistrationFee" />
-
                 <div class="border-b border-slate-200 px-6 py-5">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>

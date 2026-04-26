@@ -1,4 +1,8 @@
 <div class="space-y-6">
+    @php
+        $tableLoadingTargets = 'institutionFilter,typeFilter,search,perPage,gotoPage,nextPage,previousPage';
+    @endphp
+
     <section class="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <x-admin.stat-card label="Saldo Kas" :value="'Rp '.number_format($stats['cash_balance'], 0, ',', '.')" tone="emerald" />
         <x-admin.stat-card label="Jurnal" :value="number_format($stats['journal_count'])" />
@@ -112,23 +116,44 @@
                 </div>
 
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                    <select
+                        wire:model.live="institutionFilter"
+                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    >
                         <option value="">Semua instansi</option>
                         @foreach ($institutions as $institution)
                             <option value="{{ $institution->id }}">{{ $institution->name }}</option>
                         @endforeach
                     </select>
 
-                    <select wire:model.live="typeFilter" class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                    <select
+                        wire:model.live="typeFilter"
+                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    >
                         <option value="">Semua jenis</option>
                         @foreach ($types as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>
 
-                    <input wire:model.live.debounce.300ms="search" placeholder="Cari jurnal" class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                    <input
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="Cari jurnal"
+                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    >
 
-                    <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                    <select
+                        wire:model.live="perPage"
+                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    >
                         @foreach ($perPageOptions as $option)
                             <option value="{{ $option }}">{{ $option }} baris</option>
                         @endforeach
@@ -137,65 +162,73 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Tanggal</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Jurnal</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Instansi</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Jenis</th>
-                        <th class="px-6 py-3 text-left font-semibold text-slate-600">Debit/Kredit</th>
-                        <th class="px-6 py-3 text-right font-semibold text-slate-600">Nominal</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                    @forelse ($entries as $entry)
-                        <tr wire:key="finance-entry-{{ $entry->id }}">
-                            <td class="px-6 py-4 align-top text-slate-600">{{ $entry->entry_date?->format('d M Y') }}</td>
-                            <td class="px-6 py-4 align-top">
-                                <div class="font-medium text-slate-900">{{ $entry->description }}</div>
-                                <div class="mt-1 text-xs text-slate-500">{{ $entry->entry_number }} · {{ $entry->payment_method ?: '-' }}</div>
-                            </td>
-                            <td class="px-6 py-4 align-top text-slate-600">{{ $entry->institution?->name ?? 'Umum' }}</td>
-                            <td class="px-6 py-4 align-top">
-                                <x-admin.status-badge :tone="$entry->type->value === 'expense' ? 'warning' : ($entry->type->value === 'reversal' ? 'danger' : 'success')">
-                                    {{ $entry->type->label() }}
-                                </x-admin.status-badge>
-                            </td>
-                            <td class="px-6 py-4 align-top">
-                                <div class="space-y-1 text-xs text-slate-600">
-                                    @foreach ($entry->lines as $line)
-                                        <div class="flex min-w-64 items-center justify-between gap-4">
-                                            <span>{{ $line->account?->code }} - {{ $line->account?->name }}</span>
-                                            <span class="font-medium text-slate-900">
-                                                @if ((float) $line->debit > 0)
-                                                    D Rp {{ number_format((float) $line->debit, 0, ',', '.') }}
-                                                @else
-                                                    K Rp {{ number_format((float) $line->credit, 0, ',', '.') }}
-                                                @endif
-                                            </span>
+        <div class="relative">
+            <div wire:loading.remove wire:target="{{ $tableLoadingTargets }}">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Tanggal</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Jurnal</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Instansi</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Jenis</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Debit/Kredit</th>
+                                <th class="px-6 py-3 text-right font-semibold text-slate-600">Nominal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse ($entries as $entry)
+                                <tr wire:key="finance-entry-{{ $entry->id }}">
+                                    <td class="px-6 py-4 align-top text-slate-600">{{ $entry->entry_date?->format('d M Y') }}</td>
+                                    <td class="px-6 py-4 align-top">
+                                        <div class="font-medium text-slate-900">{{ $entry->description }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">{{ $entry->entry_number }} · {{ $entry->payment_method ?: '-' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 align-top text-slate-600">{{ $entry->institution?->name ?? 'Umum' }}</td>
+                                    <td class="px-6 py-4 align-top">
+                                        <x-admin.status-badge :tone="$entry->type->value === 'expense' ? 'warning' : ($entry->type->value === 'reversal' ? 'danger' : 'success')">
+                                            {{ $entry->type->label() }}
+                                        </x-admin.status-badge>
+                                    </td>
+                                    <td class="px-6 py-4 align-top">
+                                        <div class="space-y-1 text-xs text-slate-600">
+                                            @foreach ($entry->lines as $line)
+                                                <div class="flex min-w-64 items-center justify-between gap-4">
+                                                    <span>{{ $line->account?->code }} - {{ $line->account?->name }}</span>
+                                                    <span class="font-medium text-slate-900">
+                                                        @if ((float) $line->debit > 0)
+                                                            D Rp {{ number_format((float) $line->debit, 0, ',', '.') }}
+                                                        @else
+                                                            K Rp {{ number_format((float) $line->credit, 0, ',', '.') }}
+                                                        @endif
+                                                    </span>
+                                                </div>
+                                            @endforeach
                                         </div>
-                                    @endforeach
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 align-top text-right font-semibold text-slate-900">
-                                Rp {{ number_format((float) $entry->amount, 0, ',', '.') }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500">
-                                Belum ada jurnal keuangan.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                    </td>
+                                    <td class="px-6 py-4 align-top text-right font-semibold text-slate-900">
+                                        Rp {{ number_format((float) $entry->amount, 0, ',', '.') }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500">
+                                        Belum ada jurnal keuangan.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-        <div class="border-t border-slate-200 px-6 py-4">
-            {{ $entries->links() }}
+                <div class="border-t border-slate-200 px-6 py-4">
+                    {{ $entries->links() }}
+                </div>
+            </div>
+
+            <div class="p-6" wire:loading.block wire:target="{{ $tableLoadingTargets }}">
+                <x-admin.table-skeleton rows="6" columns="6" class="shadow-none" />
+            </div>
         </div>
     </section>
 </div>

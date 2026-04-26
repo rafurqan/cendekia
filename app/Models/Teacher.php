@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
@@ -84,5 +85,13 @@ class Teacher extends Model
     public function teacherType(): BelongsTo
     {
         return $this->belongsTo(TeacherType::class, 'teacher_type_id');
+    }
+
+    /**
+     * @return HasMany<AcademicSchedule, $this>
+     */
+    public function academicSchedules(): HasMany
+    {
+        return $this->hasMany(AcademicSchedule::class);
     }
 }

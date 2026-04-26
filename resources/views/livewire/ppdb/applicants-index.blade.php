@@ -122,6 +122,7 @@
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Instansi</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Kontak</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Status</th>
+                                <th class="px-6 py-3 text-left font-semibold text-slate-600">Pembayaran</th>
                                 <th class="px-6 py-3 text-left font-semibold text-slate-600">Dikirim</th>
                                 <th class="px-6 py-3 text-right font-semibold text-slate-600">Aksi</th>
                             </tr>
@@ -145,8 +146,17 @@
                                     </td>
                                     <td class="px-6 py-4 align-top">
                                         <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                                            {{ $registrationService->statusLabel($registration->status) }}
+                                            {{ $registrationService->statusLabel($registration->status, $registration->setting) }}
                                         </span>
+                                    </td>
+                                    <td class="px-6 py-4 align-top text-slate-700">
+                                        <div class="font-medium text-slate-900">Rp {{ number_format((int) $registration->payment_amount, 0, ',', '.') }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            {{ $registrationService->paymentStatusLabel($registration->payment_status) }}
+                                            @if ((int) $registration->payment_amount > (int) $registration->paid_amount)
+                                                · sisa Rp {{ number_format(max(0, (int) $registration->payment_amount - (int) $registration->paid_amount), 0, ',', '.') }}
+                                            @endif
+                                        </div>
                                     </td>
                                     <td class="px-6 py-4 align-top text-slate-700">
                                         {{ $registration->submitted_at?->format('d M Y H:i') ?? '-' }}
@@ -163,7 +173,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-6 py-12 text-center">
+                                    <td colspan="8" class="px-6 py-12 text-center">
                                         <div class="mx-auto max-w-sm">
                                             <h4 class="text-base font-semibold text-slate-900">Belum ada pendaftar yang cocok</h4>
                                             <p class="mt-2 text-sm text-slate-500">Coba ubah filter atau tunggu sampai ada form PPDB yang dikirim oleh calon siswa.</p>
@@ -186,7 +196,7 @@
             </div>
 
             <div class="p-6" wire:loading.block wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage">
-                <x-admin.table-skeleton :rows="6" :columns="7" class="shadow-none" />
+                <x-admin.table-skeleton :rows="6" :columns="8" class="shadow-none" />
             </div>
         </div>
     </section>
@@ -235,7 +245,7 @@
                     <div class="font-semibold">{{ $selectedRegistration->registration_number }} · {{ $selectedRegistration->applicant_name }}</div>
                     <div class="mt-1 text-emerald-800">{{ $selectedRegistration->institution?->name ?? '-' }} · {{ $selectedRegistration->submitted_at?->format('d M Y H:i') ?? '-' }}</div>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">{{ $registrationService->statusLabel($selectedRegistration->status) }}</div>
+                        <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">{{ $registrationService->statusLabel($selectedRegistration->status, $selectedRegistration->setting) }}</div>
                         <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">{{ $registrationService->paymentStatusLabel($selectedRegistration->payment_status) }}</div>
                         @if ($selectedRegistration->student)
                             <div class="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">Sudah jadi siswa</div>
@@ -255,7 +265,7 @@
                                     wire:loading.attr="disabled"
                                     wire:target="updateWorkflow"
                                 >
-                                    @foreach ($statusOptions as $statusValue => $statusLabel)
+                                    @foreach ($workflowStatusOptions as $statusValue => $statusLabel)
                                         <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
                                     @endforeach
                                 </select>
@@ -302,41 +312,151 @@
                     </div>
                 @endif
 
+                @php
+                    $remainingPpdbPayment = max(0, (int) $selectedRegistration->payment_amount - (int) $selectedRegistration->paid_amount);
+                    $selectedPaymentComponents = collect(data_get($selectedRegistration->payment_snapshot, 'components', []));
+                @endphp
+                <section class="mt-6 rounded-2xl border border-cyan-200 bg-cyan-50 p-5">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div>
+                            <h4 class="text-base font-semibold text-cyan-950">Ringkasan Pembayaran PPDB</h4>
+                            <p class="mt-1 text-sm text-cyan-800">Nomor pendaftaran, tagihan, status bayar, dan komposisi biaya tersimpan sebagai snapshot saat form dikirim.</p>
+                        </div>
+                        <div class="inline-flex w-fit rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-cyan-900">
+                            {{ $registrationService->paymentStatusLabel($selectedRegistration->payment_status) }}
+                        </div>
+                    </div>
+
+                    <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="rounded-xl bg-white/70 px-4 py-3">
+                            <dt class="font-medium text-cyan-700">Nomor pendaftaran</dt>
+                            <dd class="mt-1 font-semibold text-cyan-950">{{ $selectedRegistration->registration_number }}</dd>
+                        </div>
+                        <div class="rounded-xl bg-white/70 px-4 py-3">
+                            <dt class="font-medium text-cyan-700">Total tagihan</dt>
+                            <dd class="mt-1 font-semibold text-cyan-950">Rp {{ number_format((int) $selectedRegistration->payment_amount, 0, ',', '.') }}</dd>
+                        </div>
+                        <div class="rounded-xl bg-white/70 px-4 py-3">
+                            <dt class="font-medium text-cyan-700">Sudah dibayar</dt>
+                            <dd class="mt-1 font-semibold text-cyan-950">Rp {{ number_format((int) $selectedRegistration->paid_amount, 0, ',', '.') }}</dd>
+                        </div>
+                        <div class="rounded-xl bg-white/70 px-4 py-3">
+                            <dt class="font-medium text-cyan-700">Sisa tagihan</dt>
+                            <dd class="mt-1 font-semibold text-cyan-950">Rp {{ number_format($remainingPpdbPayment, 0, ',', '.') }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+                        <div class="rounded-xl bg-white/70 p-4">
+                            <div class="text-sm font-semibold text-cyan-950">Komposisi tagihan</div>
+                            <div class="mt-3 space-y-2 text-sm">
+                                @forelse ($selectedPaymentComponents as $component)
+                                    <div class="flex flex-col gap-1 rounded-lg border border-cyan-100 bg-white px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+                                        <div>
+                                            <div class="font-medium text-slate-900">{{ $component['label'] ?? 'Biaya PPDB' }}</div>
+                                            @if (filled($component['description'] ?? null))
+                                                <div class="mt-0.5 text-xs text-slate-500">{{ $component['description'] }}</div>
+                                            @endif
+                                        </div>
+                                        <div class="font-semibold text-slate-900">Rp {{ number_format((int) ($component['amount'] ?? 0), 0, ',', '.') }}</div>
+                                    </div>
+                                @empty
+                                    <p class="text-sm text-cyan-800">Belum ada komposisi biaya pada snapshot pendaftaran ini.</p>
+                                @endforelse
+                            </div>
+                        </div>
+
+                        <dl class="rounded-xl bg-white/70 p-4 text-sm">
+                            <div>
+                                <dt class="font-medium text-cyan-700">Gelombang</dt>
+                                <dd class="mt-1 text-cyan-950">{{ data_get($selectedRegistration->payment_snapshot, 'schedule_name', '-') }}</dd>
+                            </div>
+                            <div class="mt-3">
+                                <dt class="font-medium text-cyan-700">Jenis biaya</dt>
+                                <dd class="mt-1 text-cyan-950">{{ data_get($selectedRegistration->payment_snapshot, 'billing_type_name', '-') }}</dd>
+                            </div>
+                            <div class="mt-3">
+                                <dt class="font-medium text-cyan-700">Minimum bayar</dt>
+                                <dd class="mt-1 text-cyan-950">Rp {{ number_format((int) $selectedRegistration->minimum_payment_amount, 0, ',', '.') }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </section>
+
+                @if ($reRegistrationSummary && ($reRegistrationSummary['should_render'] ?? false))
+                    @php
+                        $reRegistrationComponents = collect($reRegistrationSummary['components'] ?? []);
+                        $missingReRegistrationItems = collect($reRegistrationSummary['missing_items'] ?? []);
+                    @endphp
+                    <section class="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                                <h4 class="text-base font-semibold text-emerald-950">Ringkasan Daftar Ulang</h4>
+                                <p class="mt-1 text-sm text-emerald-800">{{ $reRegistrationSummary['description'] }}</p>
+                            </div>
+                            <div class="inline-flex w-fit rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900">
+                                {{ $reRegistrationSummary['state_label'] }}
+                            </div>
+                        </div>
+
+                        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                            <div class="rounded-xl bg-white/75 px-4 py-3">
+                                <dt class="font-medium text-emerald-700">Jurusan</dt>
+                                <dd class="mt-1 font-semibold text-emerald-950">{{ $reRegistrationSummary['major_name'] }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-white/75 px-4 py-3">
+                                <dt class="font-medium text-emerald-700">Total daftar ulang</dt>
+                                <dd class="mt-1 font-semibold text-emerald-950">Rp {{ number_format((int) ($reRegistrationSummary['total_amount'] ?? 0), 0, ',', '.') }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-white/75 px-4 py-3">
+                                <dt class="font-medium text-emerald-700">Data wajib lengkap</dt>
+                                <dd class="mt-1 font-semibold text-emerald-950">{{ (int) ($reRegistrationSummary['completed_count'] ?? 0) }} / {{ (int) ($reRegistrationSummary['total_required'] ?? 0) }}</dd>
+                            </div>
+                            <div class="rounded-xl bg-white/75 px-4 py-3">
+                                <dt class="font-medium text-emerald-700">Kekurangan data</dt>
+                                <dd class="mt-1 font-semibold text-emerald-950">{{ $missingReRegistrationItems->count() }} item</dd>
+                            </div>
+                        </dl>
+
+                        <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                            <div class="rounded-xl bg-white/75 p-4">
+                                <div class="text-sm font-semibold text-emerald-950">Komposisi biaya daftar ulang</div>
+                                <div class="mt-3 space-y-2 text-sm">
+                                    @forelse ($reRegistrationComponents as $component)
+                                        <div class="flex flex-col gap-1 rounded-lg border border-emerald-100 bg-white px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+                                            <div>
+                                                <div class="font-medium text-slate-900">{{ $component['label'] ?? 'Biaya Daftar Ulang' }}</div>
+                                                @if (filled($component['description'] ?? null))
+                                                    <div class="mt-0.5 text-xs text-slate-500">{{ $component['description'] }}</div>
+                                                @endif
+                                            </div>
+                                            <div class="font-semibold text-slate-900">Rp {{ number_format((int) ($component['amount'] ?? 0), 0, ',', '.') }}</div>
+                                        </div>
+                                    @empty
+                                        <p class="text-sm text-emerald-800">Belum ada komponen biaya daftar ulang yang dikonfigurasi.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl bg-white/75 p-4">
+                                <div class="text-sm font-semibold text-emerald-950">Data yang perlu dilengkapi</div>
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    @forelse ($missingReRegistrationItems->take(8) as $item)
+                                        <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{{ $item['label'] }}</span>
+                                    @empty
+                                        <span class="text-sm text-emerald-800">Semua data wajib pada snapshot form sudah lengkap.</span>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                @endif
+
                 @if ($canUpdate)
                 <div class="mt-6 grid gap-6 xl:grid-cols-2">
                     <form wire:submit="updatePayment" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        @php
-                            $remainingPpdbPayment = max(0, (int) $selectedRegistration->payment_amount - (int) $selectedRegistration->paid_amount);
-                        @endphp
                         <h4 class="text-base font-semibold text-slate-900">Pembayaran PPDB</h4>
                         <p class="mt-1 text-sm text-slate-500">Catat pembayaran per transaksi. Saldo, status pembayaran, dan jurnal finance akan tersinkron otomatis.</p>
-
-                        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                            <div>
-                                <dt class="font-medium text-slate-500">Gelombang</dt>
-                                <dd class="mt-1 text-slate-900">{{ data_get($selectedRegistration->payment_snapshot, 'schedule_name', '-') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="font-medium text-slate-500">Jenis biaya</dt>
-                                <dd class="mt-1 text-slate-900">{{ data_get($selectedRegistration->payment_snapshot, 'billing_type_name', '-') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="font-medium text-slate-500">Nominal</dt>
-                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->payment_amount) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="font-medium text-slate-500">Minimum bayar</dt>
-                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->minimum_payment_amount) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="font-medium text-slate-500">Sudah dibayar</dt>
-                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->paid_amount) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="font-medium text-slate-500">Sisa tagihan</dt>
-                                <dd class="mt-1 text-slate-900">Rp {{ number_format($remainingPpdbPayment) }}</dd>
-                            </div>
-                        </dl>
 
                         <div class="mt-4 grid gap-4 lg:grid-cols-2">
                             <div>
@@ -347,7 +467,11 @@
 
                             <div>
                                 <label for="ppdb-payment-method" class="mb-2 block text-sm font-medium text-slate-700">Metode pembayaran</label>
-                                <input id="ppdb-payment-method" type="text" wire:model="paymentForm.payment_method" placeholder="Tunai, transfer, QRIS" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                <select id="ppdb-payment-method" wire:model="paymentForm.payment_method" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                    @foreach ($paymentMethodOptions as $methodValue => $methodLabel)
+                                        <option value="{{ $methodValue }}">{{ $methodLabel }}</option>
+                                    @endforeach
+                                </select>
                                 @error('paymentForm.payment_method')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                             </div>
 
@@ -376,7 +500,7 @@
                                     <div class="rounded-xl border {{ $payment->voided_at ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-slate-50' }} px-4 py-3 text-sm">
                                         <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                             <div>
-                                                <div class="font-semibold text-slate-900">{{ $payment->receipt_number }} · Rp {{ number_format($payment->amount) }}</div>
+                                                <div class="font-semibold text-slate-900">{{ $payment->receipt_number }} · Rp {{ number_format((int) $payment->amount, 0, ',', '.') }}</div>
                                                 <div class="mt-1 text-slate-600">{{ $payment->paid_at?->format('d M Y') ?? '-' }} · {{ $payment->payment_method ?: 'Metode belum diisi' }}</div>
                                                 @if ($payment->notes)
                                                     <div class="mt-1 text-slate-500">{{ $payment->notes }}</div>

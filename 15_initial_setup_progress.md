@@ -296,9 +296,9 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - urutan PPDB
   - URL website
 - baseline `Beranda` sekarang mendukung CRUD alur pendaftaran per instansi dengan:
-  - urutan otomatis
+  - urutan yang bisa diatur
   - ilustrasi `upload gambar` atau `URL lottie`
-  - switch `tampilkan`
+  - switch status aktif/nonaktif
   - aksi `edit` dan `hapus`
 - form `create/update` item pada tab `Pengaturan Web` yang berbasis daftar sekarang dibuka sebagai popup modal, bukan panel inline tetap
 - `Pengaturan Web` sekarang juga mulai memakai primitive admin yang sama dengan list `Siswa/Guru/Staf` untuk:
@@ -306,6 +306,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - tombol aksi baris `Edit/Hapus`
   - badge status
   - switch/toggle
+  - loading overlay global untuk semua aksi simpan/hapus utama pada halaman
   - loading state pada modal dan surface kerja
 - baseline `Jadwal` sekarang mendukung konfigurasi per instansi untuk:
   - gelombang
@@ -327,19 +328,21 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - sistem pendidikan
   - jenis tagihan
 - baseline `Persyaratan` dan `Informasi` sekarang memakai editor konten fleksibel berbasis blok:
-  - blok teks
+  - blok teks rich text sederhana
   - blok gambar
   - urutan blok tersimpan dan dirender ulang di website publik
+  - HTML editor disanitasi lewat helper `RichTextContent` agar tag/atribut berbahaya tidak tersimpan atau ikut tampil di publik
 - baseline `Daftar Ulang` sekarang memakai referensi master:
   - `Jurusan`
   - `Jenis Tagihan`
   - serta nominal tagihan dan catatan per baris
+- ringkasan operasional `Daftar Ulang` sekarang tampil dari konfigurasi tersebut pada status publik pendaftar dan detail admin `Data Pendaftar`; pembayaran daftar ulang masih belum menjadi ledger/payment gateway terpisah
 - halaman publik PPDB sekarang menampilkan:
   - hero dan identitas instansi
   - alur pendaftaran
   - jadwal & biaya gelombang
-  - konten persyaratan berbasis blok
-  - konten informasi berbasis blok
+  - konten persyaratan berbasis blok rich text/gambar
+  - konten informasi berbasis blok rich text/gambar
   - daftar siswa aktif tahun ajaran terkait
 - adapter `league/flysystem-aws-s3-v3` sudah terpasang di project
 - probe object storage `put -> exists -> delete` ke bucket R2 sudah berhasil
@@ -392,7 +395,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - website publik PPDB
   - formulir pendaftaran publik
   - Data Pendaftar admin
-- targeted gate PPDB + Finance + Security terakhir lulus `27 passed`, `196 assertions`; full suite terakhir lulus `124 passed`, `676 assertions`
+- targeted Akademik/navigation/seeder terakhir lulus `17 passed`, `261 assertions`; full suite terakhir lulus `151 passed`, `1007 assertions`
 
 ---
 
@@ -526,14 +529,18 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - filter tahun ajaran
   - filter status pembayaran
   - ringkasan total tagihan, sudah dibayar, sisa tagihan, dan jumlah lunas/belum lunas
+  - komposisi tagihan dari snapshot biaya pendaftaran
   - form catat pembayaran per pendaftar
   - histori pembayaran aktif maupun void
   - pembatalan pembayaran dengan alasan
+- panel detail `Data Pendaftar` menampilkan nomor pendaftaran, total tagihan, sudah dibayar, sisa tagihan, status bayar, dan komposisi biaya secara read-only
 - panel detail `Data Pendaftar` juga memakai alur catat pembayaran yang sama agar tidak ada jalur update status bayar yang melewati ledger
+- metode pembayaran PPDB di admin memakai opsi terkontrol dengan default `Tunai`, sehingga pelunasan tunai cukup mencatat sisa tagihan sebagai transaksi ledger
 - `PpdbRegistrationService` sekarang menjadi source of truth untuk:
   - `recordPayment`
   - `voidPayment`
   - `syncPaymentSummary`
+- `payment_snapshot.components` menjadi struktur awal komposisi biaya yang dapat dipakai lagi saat integrasi payment gateway dibahas
 - pembayaran PPDB aktif otomatis membuat jurnal Finance dengan source `PpdbRegistrationPayment`
 - void pembayaran PPDB otomatis membuat jurnal pembalik dan mengoreksi saldo kas
 
@@ -596,7 +603,13 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 
 ### 34. PPDB Public Registration Wizard & Submitter Flow
 - form pendaftaran publik PPDB sekarang memakai wizard per section, bukan satu halaman panjang
-- bagian atas form menampilkan langkah aktif, total langkah, jumlah langkah yang sudah dilewati, dan daftar semua langkah
+- stepper ditampilkan di sisi kiri dan sticky pada desktop agar pendaftar tetap melihat posisi langkah saat mengisi form panjang
+- area form aktif berada di sisi kanan; perpindahan langkah otomatis kembali ke awal panel form agar tidak terasa terseret ke bawah
+- stepper menampilkan langkah aktif, total langkah, jumlah langkah yang sudah dilewati, dan daftar semua langkah
+- field inti bawaan sistem (`Nama Lengkap`, tempat/tanggal lahir, jenis kelamin, no HP, alamat) sekarang digabung ke section standar `Data Diri Calon Siswa`, sehingga tidak ada lagi dua step data diri yang mirip
+- field kustom yang kategorinya cocok dengan section standar tidak lagi dibuat sebagai section baru:
+  - contoh `Kegiatan Anak di Luar Sekolah` dengan kategori `Data Diri Calon Siswa` masuk ke section standar `Data Diri Calon Siswa`
+  - alias kategori umum seperti `Data Diri Siswa`, `Data Kesehatan`, `Data Orang Tua`, dan `Dokumen` diarahkan ke section standar terkait bila section itu tersedia
 - mode pengisian sekarang dipilih di langkah pertama:
   - `Calon siswa sendiri` langsung lanjut ke data calon siswa
   - `Orang tua atau wali` wajib mengisi data pengisi terlebih dahulu
@@ -609,3 +622,170 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - jika API wilayah tidak tersedia, field alamat pengisi tetap menjadi fallback wajib untuk mode orang tua/wali
 - helper copy pada form publik sekarang diarahkan untuk pendaftar/panitia, bukan keterangan internal developer
 - no-JS fallback tetap aman: semua section tetap tampil dan tombol submit tetap tersedia
+
+### 35. PPDB Public Invoice & Payment Method Selection
+- form pendaftaran publik sekarang memiliki section `Pembayaran` sebagai langkah tersendiri
+- metode pembayaran publik fase awal dibatasi ke opsi yang benar-benar tersedia untuk pendaftar:
+  - `Tunai`
+  - `QRIS`
+- opsi admin tetap disiapkan untuk perluasan kanal pembayaran berikutnya:
+  - `Transfer Bank`
+  - `Virtual Account`
+- submit pendaftaran publik sekarang membuat:
+  - `registration_number`
+  - `invoice_number`
+  - `invoice_access_token`
+  - `preferred_payment_method`
+- setelah submit berhasil, pendaftar diarahkan ke halaman invoice publik pada `/ppdb-site/{institution:code}/invoice/{invoice_number}`
+- akses invoice publik wajib memakai token `key`; invoice tanpa token atau token salah mengembalikan 404
+- route invoice publik ikut scoped ke instansi melalui relasi `StaffInstitution::registrations()` agar invoice lintas instansi tidak bisa terbuka dari URL instansi lain
+- halaman invoice publik menampilkan:
+  - nomor invoice
+  - nomor pendaftaran
+  - data pendaftar ringkas
+  - komposisi tagihan
+  - total tagihan, minimum bayar, sudah dibayar, dan sisa tagihan
+  - metode pembayaran yang dipilih
+- pendaftar dapat mengganti metode pembayaran dari halaman invoice selama belum ada pembayaran tercatat dan status belum `Lunas`/`Gratis`
+- perubahan metode pembayaran publik tercatat di audit log `ppdb.registrations.payment-method.updated`
+- form pembayaran admin sekarang memakai `preferred_payment_method` pendaftar sebagai default saat panitia mencatat pembayaran manual
+
+### 36. PPDB Public Registration Status Tracking
+- halaman publik `Cek Status Pendaftaran` sekarang tersedia pada `/ppdb-site/{institution:code}/status`
+- halaman status memakai nomor pendaftaran sebagai input pencarian utama
+- tracking publik mengambil tahapan dari `Pengaturan Web > Beranda > Alur Pendaftaran`
+- urutan dan aktif/nonaktif tahapan mengikuti konfigurasi Beranda yang sama dengan website PPDB publik
+- tahap `Pembayaran` menampilkan nomor invoice, status pembayaran, metode pembayaran, total tagihan, sudah dibayar, dan sisa tagihan
+- admin `Data Pendaftar` sekarang dapat memindahkan pendaftar ke tahapan aktif dari Beranda, misalnya `Ujian Tulis`, `Wawancara`, atau tahap lain yang disusun panitia
+- tahapan nonaktif di Beranda tidak muncul sebagai opsi status admin dan tidak tampil pada timeline publik
+- halaman status tidak mengekspos `invoice_access_token`; invoice detail dan perubahan metode pembayaran tetap memakai link invoice bertoken
+- website publik PPDB dan halaman invoice sekarang menyediakan tautan ke halaman cek status pendaftaran
+
+### 37. PPDB Requirements & Information Rich Text
+- tab `Persyaratan` dan `Informasi` pada `Pengaturan Web` sekarang memakai editor rich text ringan untuk blok teks
+- toolbar editor mendukung paragraf, heading, bold, italic, underline, list, quote, link, dan clear formatting
+- konten dari editor tetap disimpan sebagai HTML terkontrol pada JSON setting per instansi
+- sanitizer backend hanya mengizinkan tag konten dasar seperti paragraf, heading, list, link aman, blockquote, dan tabel sederhana
+- atribut berisiko seperti `onclick`, link `javascript:`, serta tag berbahaya seperti `script`, `style`, `iframe`, `object`, `embed`, `svg`, `math`, dan `form` dibuang sebelum konten disimpan/dirender
+- halaman publik PPDB merender blok teks `Persyaratan` dan `Informasi` dengan style `.ppdb-rich-content` agar heading, list, link, quote, dan tabel terbaca rapi
+
+### 38. PPDB Daftar Ulang Operational Summary
+- `Daftar Ulang` tidak lagi hanya tersimpan sebagai konfigurasi pada `Pengaturan Web`
+- halaman publik `Cek Status Pendaftaran` sekarang menampilkan kartu `Daftar Ulang` ketika alur Beranda memuat tahap daftar ulang atau ada komponen biaya daftar ulang
+- ringkasan publik daftar ulang menampilkan status, total biaya daftar ulang, komposisi biaya sesuai jurusan pendaftar, kelengkapan data wajib dari snapshot form, dan kontak panitia bila tersedia
+- detail admin `Data Pendaftar` sekarang menampilkan `Ringkasan Daftar Ulang` dengan total biaya, komponen biaya, dan data wajib yang belum lengkap
+- biaya daftar ulang masih bersifat ringkasan operasional; ledger pembayaran aktif saat ini tetap untuk tagihan pendaftaran PPDB
+
+### 39. Akademik Foundation & Presensi Recap
+- permission `academic.view` dan `academic.manage` sekarang masuk registry RBAC
+- modul sidebar `Akademik` sekarang memiliki route aktif:
+  - `Ringkasan`
+  - `Kelas`
+  - `Mata Pelajaran`
+  - `Presensi`
+- tabel `academic_subjects` tersedia untuk master mata pelajaran awal per instansi, tingkat, dan jurusan
+- tabel `academic_attendances` tersedia untuk presensi akademik dengan scope:
+  - presensi harian siswa
+  - presensi harian guru/staf
+  - presensi mapel guru
+- seeder `AcademicModuleSeeder` menambahkan baseline mapel awal seperti `Bahasa Indonesia`, `Matematika`, `Ilmu Pengetahuan Alam`, dan `Bahasa Inggris`
+- halaman `Akademik > Ringkasan` tersedia pada `/academic` dan sekarang berperan sebagai ringkasan operasional, bukan halaman gabungan untuk semua submenu
+- halaman `Akademik > Kelas` tersedia pada `/academic/classes` dan menampilkan daftar kelas, tahun ajaran, tingkat, jurusan, jumlah siswa, dan jumlah jadwal
+- halaman `Akademik > Mata Pelajaran` tersedia pada `/academic/subjects` dan menampilkan master mapel, instansi, tingkat, jurusan, JP, dan jumlah jadwal
+- halaman rekap presensi sekarang dipisah menjadi route sendiri:
+  - `Rekap Siswa` -> `/academic/attendances/students`
+  - `Rekap Guru & Staf` -> `/academic/attendances/staff`
+  - `Rekap Guru Mapel` -> `/academic/attendances/subjects`
+- route lama `/academic/attendances` tetap ada sebagai redirect ke `/academic/attendances/students`
+- nilai detail belum dimasukkan sebagai workflow aktif; tugas dan rapor sudah lanjut ke fondasi baca/filter pada milestone Akademik berikutnya
+
+### 40. Akademik Jadwal Pelajaran Foundation
+- tabel `academic_schedules` tersedia untuk jadwal pelajaran mingguan per tahun ajaran, kelas, mata pelajaran, guru, hari, jam, ruang, dan status aktif
+- enum `AcademicWeekday` menjadi katalog hari untuk filter dan tampilan jadwal
+- model `AcademicSchedule` memiliki relasi ke:
+  - instansi
+  - tahun ajaran
+  - kelas
+  - mata pelajaran
+  - guru
+- `AcademicModuleSeeder` sekarang dapat menambahkan jadwal contoh ketika data guru dummy sudah tersedia
+- urutan `DatabaseSeeder` disesuaikan agar dummy guru/siswa tersedia sebelum seeder Akademik membuat jadwal contoh
+- route `Akademik > Jadwal` tersedia pada `/academic/schedules`
+- sidebar dan breadcrumb admin sekarang mengenali menu `Jadwal` sebagai fitur aktif
+- halaman `Akademik > Jadwal` menyediakan filter:
+  - instansi
+  - tahun ajaran
+  - kelas
+  - guru
+  - hari
+- halaman `Akademik > Ringkasan` sekarang ikut menampilkan jumlah jadwal mingguan dan cuplikan jadwal pelajaran aktif
+- workflow CRUD/input jadwal belum dibuat; milestone ini adalah fondasi data dan halaman baca/filter yang siap diperluas
+
+### 41. Akademik Input Presensi
+- route `Akademik > Input Presensi` tersedia pada `/academic/attendances/input`
+- akses input presensi dibatasi oleh permission `academic.manage`; user dengan `academic.view` saja tetap dapat membaca rekap tetapi tidak dapat membuka halaman input
+- halaman input presensi mendukung tiga mode:
+  - presensi harian siswa
+  - presensi harian guru & staf
+  - presensi mapel guru berdasarkan jadwal pelajaran
+- input presensi siswa mewajibkan filter kelas agar daftar siswa tidak terlalu luas
+- input presensi mapel mewajibkan pilihan jadwal, lalu menyimpan relasi `academic_schedule_id` agar rekap guru mapel bisa dilacak ke slot jadwal
+- service `AcademicAttendanceEntryService` menangani upsert record presensi agar logic simpan tidak berada di Livewire component
+- tabel `academic_attendances` sekarang memiliki kolom `academic_schedule_id` nullable untuk menghubungkan presensi mapel dengan `academic_schedules`
+- halaman rekap presensi menyediakan tombol `Input Presensi` untuk user yang memiliki permission kelola
+- permission lokal perlu disinkronkan ulang lewat `RolesAndPermissionsSeeder` agar `academic.view` dan `academic.manage` tersedia di database existing
+- sidebar `Akademik` sekarang mengembalikan item dari OCR Lotus/Skoola sebagai peta kerja:
+  - `Presensi > Rekap Siswa`
+  - `Presensi > Rekap Guru & Staf`
+  - `Presensi > Rekap Guru Mapel`
+  - `Presensi > Input Presensi`
+  - `Presensi Kegiatan`
+  - `Tugas`
+  - `Kalender Akademik`
+  - `Rapor Siswa`
+- item OCR tersisa saat itu ditampilkan sebagai peta kerja; pada milestone berikutnya `Presensi Kegiatan`, `Tugas`, `Kalender Akademik`, dan `Rapor Siswa` sudah memiliki route dan halaman baca/filter sendiri
+- submenu built yang dipisah di sidebar sekarang memiliki halaman sendiri, bukan query/anchor ke halaman ringkasan yang sama:
+  - `Kelas` -> `/academic/classes`
+  - `Mata Pelajaran` -> `/academic/subjects`
+  - `Rekap Siswa` -> `/academic/attendances/students`
+  - `Rekap Guru & Staf` -> `/academic/attendances/staff`
+  - `Rekap Guru Mapel` -> `/academic/attendances/subjects`
+- active state sidebar untuk submenu Akademik sekarang mengikuti route khusus masing-masing submenu
+- halaman `Akademik > Input Presensi` tetap membaca query `mode` sebagai state awal Livewire
+- validasi test mencakup:
+  - admin dapat membuka halaman `Kelas`, `Mata Pelajaran`, dan tiga halaman rekap presensi terpisah
+  - admin dapat membuka halaman input
+  - staff view-only ditolak dari halaman input
+  - admin dapat menyimpan presensi harian siswa
+  - admin dapat menyimpan presensi guru mapel dari jadwal
+
+### 42. Akademik Remaining OCR Foundation
+- item OCR Akademik tersisa sekarang tidak lagi placeholder `Segera`
+- route aktif baru:
+  - `Akademik > Presensi Kegiatan` -> `/academic/activity-attendances`
+  - `Akademik > Tugas` -> `/academic/assignments`
+  - `Akademik > Kalender Akademik` -> `/academic/calendar`
+  - `Akademik > Rapor Siswa` -> `/academic/report-cards`
+- sidebar admin dan breadcrumb sekarang mengenali keempat route tersebut sebagai fitur aktif dengan permission `academic.view`
+- active state sidebar untuk `Presensi Kegiatan`, `Tugas`, `Kalender Akademik`, dan `Rapor Siswa` mengikuti route masing-masing, bukan halaman ringkasan atau submenu lain
+- tabel `academic_events` tersedia untuk kalender akademik dan kegiatan sekolah
+- tabel `academic_assignments` tersedia untuk daftar tugas per tahun ajaran, kelas, mapel, guru, tenggat, status, dan jumlah pengumpulan
+- tabel `academic_report_cards` tersedia untuk ringkasan rapor siswa per tahun ajaran, kelas, semester, status, nilai rata-rata, dan ringkasan presensi
+- tabel `academic_attendances` sekarang memiliki `academic_event_id` nullable agar presensi kegiatan bisa dikaitkan ke agenda kegiatan
+- enum baru:
+  - `AcademicEventCategory`
+  - `AcademicAssignmentStatus`
+  - `AcademicReportStatus`
+- `AcademicAttendanceScope` menambahkan scope `activity_student` untuk presensi kegiatan siswa
+- `AcademicModuleSeeder` sekarang menambahkan contoh:
+  - kegiatan `Upacara dan Pembinaan Senin`
+  - agenda `Penilaian Tengah Semester`
+  - tugas `Latihan Persamaan Linear` dan `Analisis Teks Eksposisi`
+  - presensi kegiatan untuk siswa contoh
+  - rapor `Semester 1` untuk siswa contoh yang berada di kelas akademik seed
+- halaman baru saat ini bersifat baca/filter sebagai fondasi operasional; CRUD penuh tugas, agenda, rapor, dan input presensi kegiatan belum dibuat
+- validasi test mencakup:
+  - admin dapat membuka empat halaman OCR Akademik tersisa
+  - halaman menampilkan data seeded khusus, bukan halaman gabungan kosong
+  - sidebar active state untuk route OCR tersisa tidak saling menangkap
+  - seeder baseline membuat event, tugas, dan rapor contoh

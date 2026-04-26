@@ -8,6 +8,7 @@ use App\Models\Major;
 use App\Models\PpdbWebSetting;
 use App\Models\StaffInstitution;
 use App\Support\Ppdb\PpdbWebSettingDefaults;
+use App\Support\Ppdb\RichTextContent;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -459,11 +460,12 @@ class PpdbWebSettingsService
         $normalizedBlocks = collect($section['blocks'] ?? [])
             ->map(function (array $block): array {
                 $type = (string) ($block['type'] ?? 'text');
+                $normalizedType = in_array($type, ['text', 'image'], true) ? $type : 'text';
 
                 return [
                     'id' => (string) ($block['id'] ?? Str::uuid()),
-                    'type' => in_array($type, ['text', 'image'], true) ? $type : 'text',
-                    'content' => trim((string) ($block['content'] ?? '')),
+                    'type' => $normalizedType,
+                    'content' => $normalizedType === 'text' ? RichTextContent::fromEditor((string) ($block['content'] ?? '')) : '',
                     'image_path' => blank($block['image_path'] ?? null) ? null : (string) $block['image_path'],
                 ];
             })
@@ -472,7 +474,7 @@ class PpdbWebSettingsService
                     return filled($block['image_path']);
                 }
 
-                return filled($block['content']);
+                return ! RichTextContent::isBlank((string) $block['content']);
             })
             ->values()
             ->all();

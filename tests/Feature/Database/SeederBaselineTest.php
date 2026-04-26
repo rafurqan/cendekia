@@ -3,12 +3,18 @@
 namespace Tests\Feature\Database;
 
 use App\Enums\RoleName;
+use App\Models\AcademicAssignment;
+use App\Models\AcademicEvent;
+use App\Models\AcademicReportCard;
+use App\Models\AcademicSchedule;
+use App\Models\AcademicSubject;
 use App\Models\MemberCard;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Support\RbacRegistry;
+use Database\Seeders\AcademicModuleSeeder;
 use Database\Seeders\AdminUserSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\StaffDummySeeder;
@@ -35,6 +41,7 @@ class SeederBaselineTest extends TestCase
         $this->seed(StaffDummySeeder::class);
         $this->seed(TeacherDummySeeder::class);
         $this->seed(StudentDummySeeder::class);
+        $this->seed(AcademicModuleSeeder::class);
 
         $this->assertDatabaseHas('roles', [
             'name' => RoleName::SuperAdmin->value,
@@ -62,6 +69,11 @@ class SeederBaselineTest extends TestCase
         $this->assertGreaterThanOrEqual(5, StaffProfile::query()->count());
         $this->assertGreaterThanOrEqual(3, Teacher::query()->count());
         $this->assertGreaterThanOrEqual(2, Student::query()->count());
+        $this->assertGreaterThanOrEqual(4, AcademicSubject::query()->count());
+        $this->assertGreaterThanOrEqual(4, AcademicSchedule::query()->count());
+        $this->assertGreaterThanOrEqual(2, AcademicEvent::query()->count());
+        $this->assertGreaterThanOrEqual(2, AcademicAssignment::query()->count());
+        $this->assertGreaterThanOrEqual(1, AcademicReportCard::query()->count());
         $this->assertGreaterThanOrEqual(10, MemberCard::query()->count());
         $this->assertDatabaseHas('teacher_types', [
             'code' => 'subject-teacher',
@@ -77,6 +89,26 @@ class SeederBaselineTest extends TestCase
         $this->assertDatabaseHas('classrooms', [
             'code' => '10-ipa-1',
             'name' => '10 IPA 1',
+        ]);
+        $this->assertDatabaseHas('academic_subjects', [
+            'code' => 'MTK',
+            'name' => 'Matematika',
+        ]);
+        $this->assertDatabaseHas('academic_schedules', [
+            'day_of_week' => 1,
+            'room' => 'Ruang 10 IPA 1',
+        ]);
+        $this->assertDatabaseHas('academic_events', [
+            'title' => 'Upacara dan Pembinaan Senin',
+            'category' => 'activity',
+        ]);
+        $this->assertDatabaseHas('academic_assignments', [
+            'title' => 'Latihan Persamaan Linear',
+            'status' => 'assigned',
+        ]);
+        $this->assertDatabaseHas('academic_report_cards', [
+            'term' => 'Semester 1',
+            'status' => 'published',
         ]);
         $this->assertDatabaseHas('staff_profiles', [
             'employee_number' => 'STF-2026-0002',

@@ -15,6 +15,7 @@ use App\Models\PpdbRegistrationPayment;
 use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\PpdbRegistrationService;
 use App\Services\PpdbWebSettingsService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\StaffMasterDataSeeder;
@@ -92,6 +93,7 @@ class PpdbRegistrationTest extends TestCase
         $this->get(route('ppdb.public.register', $institution->code))
             ->assertOk()
             ->assertSee('Langkah <span data-current-step>1</span> dari', false)
+            ->assertSee('data-wizard-content', false)
             ->assertSee('Formulir ini diisi oleh')
             ->assertSee('Calon siswa sendiri')
             ->assertSee('Orang tua atau wali')
@@ -100,6 +102,12 @@ class PpdbRegistrationTest extends TestCase
             ->assertSee('Program Favorit')
             ->assertSee('Robotik')
             ->assertSee('Portofolio Prestasi')
+            ->assertSee('Pembayaran')
+            ->assertSee('name="values[preferred_payment_method]"', false)
+            ->assertSee('Tunai')
+            ->assertSee('QRIS')
+            ->assertDontSee('Transfer Bank')
+            ->assertDontSee('Virtual Account')
             ->assertDontSee('name="values[email]"', false);
     }
 
@@ -123,7 +131,7 @@ class PpdbRegistrationTest extends TestCase
 
         $this->clearPpdbRegistrationRateLimit($institution);
 
-        $this->post(route('ppdb.public.register.store', $institution->code), [
+        $response = $this->post(route('ppdb.public.register.store', $institution->code), [
             'values' => array_merge($this->validPublicRegistrationValues(), [
                 'filled_by' => 'guardian',
                 'submitter_name' => 'Wali Pendaftar',
@@ -134,9 +142,15 @@ class PpdbRegistrationTest extends TestCase
                 'submitter_district' => 'COBLONG',
                 'submitter_village' => 'DAGO',
             ]),
-        ])->assertRedirect(route('ppdb.public.register', $institution->code));
+        ]);
 
         $registration = PpdbRegistration::query()->firstOrFail();
+
+        $response->assertRedirect(route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => $registration->invoice_access_token,
+        ]));
 
         $this->assertSame('guardian', data_get($registration->submitted_data, 'filled_by.value'));
         $this->assertSame('Wali Pendaftar', $registration->submitted_data['submitter_name']);
@@ -144,6 +158,51 @@ class PpdbRegistrationTest extends TestCase
         $this->assertSame('Jl. Wali No. 9', $registration->submitted_data['submitter_address']);
         $this->assertSame('JAWA BARAT', $registration->submitted_data['submitter_province']);
         $this->assertSame('DAGO', $registration->submitted_data['submitter_village']);
+    }
+
+    public function test_custom_form_fields_are_merged_into_matching_standard_public_section(): void
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $customFieldId = (string) Str::uuid();
+
+        $setting->update([
+            'ppdb_status' => 'active',
+            'custom_form_sections' => [[
+                'id' => $customFieldId,
+                'label' => 'Kegiatan Anak di Luar Sekolah',
+                'category' => 'Data Diri Calon Siswa',
+                'input_type' => 'Teks',
+                'is_visible' => true,
+                'is_required' => false,
+                'admission_path' => 'Semua',
+            ]],
+        ]);
+
+        $form = app(PpdbRegistrationService::class)->buildPublicForm($setting);
+        $sections = collect($form['sections']);
+        $dataDiriSection = $sections->firstWhere('id', 'form-data-diri');
+        $dataDiriFieldKeys = collect($dataDiriSection['fields'] ?? [])->pluck('key')->all();
+
+        $this->assertNotNull($dataDiriSection);
+        $this->assertSame('form-data-diri', $sections->values()[1]['id']);
+        $this->assertSame('Data Diri Calon Siswa', $dataDiriSection['title']);
+        $this->assertSame('full_name', $dataDiriFieldKeys[0]);
+        $this->assertContains('custom_'.$customFieldId, $dataDiriFieldKeys);
+        $this->assertFalse($sections->contains(fn (array $section): bool => $section['id'] === 'data-pokok'));
+        $this->assertFalse($sections->contains(fn (array $section): bool => $section['id'] === 'custom-data-diri-calon-siswa'));
+
+        $this->get(route('ppdb.public.register', $institution->code))
+            ->assertOk()
+            ->assertSee('Kegiatan Anak di Luar Sekolah')
+            ->assertSeeInOrder([
+                'Data Diri Calon Siswa',
+                'Nama Lengkap',
+                'Kegiatan Anak di Luar Sekolah',
+            ])
+            ->assertDontSee('Formulir Data Diri Calon Siswa');
     }
 
     public function test_public_registration_uses_master_selects_and_money_formatting_for_standard_fields(): void
@@ -226,7 +285,7 @@ class PpdbRegistrationTest extends TestCase
 
         $this->clearPpdbRegistrationRateLimit($institution);
 
-        $this->post(route('ppdb.public.register.store', $institution->code), [
+        $response = $this->post(route('ppdb.public.register.store', $institution->code), [
             'values' => array_merge($this->validPublicRegistrationValues(), [
                 'kewarganegaraan' => 'wni',
                 'agama' => 'islam',
@@ -234,9 +293,15 @@ class PpdbRegistrationTest extends TestCase
                 'penghasilan-orang-tua' => 'Rp 3.500.000',
                 'custom_'.$customMoneyFieldId => 'Rp 750.000',
             ]),
-        ])->assertRedirect(route('ppdb.public.register', $institution->code));
+        ]);
 
         $registration = PpdbRegistration::query()->firstOrFail();
+
+        $response->assertRedirect(route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => $registration->invoice_access_token,
+        ]));
 
         $this->assertSame('Warga Negara Indonesia', data_get($registration->submitted_data, 'kewarganegaraan.label'));
         $this->assertSame('Islam', data_get($registration->submitted_data, 'agama.label'));
@@ -325,21 +390,29 @@ class PpdbRegistrationTest extends TestCase
                 'address' => 'Jl. Pendaftar No. 1',
                 'email' => 'calon@example.test',
                 'jurusan' => $major->id,
+                'preferred_payment_method' => 'QRIS',
             ],
             'uploads' => [
                 'custom_'.$setting->custom_form_sections[0]['id'] => UploadedFile::fake()->create('prestasi.pdf', 120),
             ],
         ]);
 
-        $response
-            ->assertRedirect(route('ppdb.public.register', $institution->code))
-            ->assertSessionHas('ppdb_registration_success');
-
         $registration = PpdbRegistration::query()->firstOrFail();
+
+        $response
+            ->assertRedirect(route('ppdb.public.invoice', [
+                'institution' => $institution->code,
+                'registration' => $registration->invoice_number,
+                'key' => $registration->invoice_access_token,
+            ]))
+            ->assertSessionHas('ppdb_registration_success');
 
         $this->assertSame('Calon Siswa A', $registration->applicant_name);
         $this->assertSame('calon@example.test', $registration->applicant_email);
         $this->assertSame('081234567890', $registration->applicant_phone);
+        $this->assertNotNull($registration->invoice_number);
+        $this->assertNotNull($registration->invoice_access_token);
+        $this->assertSame('QRIS', $registration->preferred_payment_method);
         $this->assertSame($major->id, data_get($registration->submitted_data, 'jurusan.value'));
         Storage::disk('public')->assertExists(data_get($registration->submitted_data, 'custom_'.$setting->custom_form_sections[0]['id'].'.path'));
         $this->assertDatabaseHas('audit_logs', [
@@ -347,6 +420,16 @@ class PpdbRegistrationTest extends TestCase
             'subject_type' => 'ppdb-registration',
             'subject_id' => $registration->id,
         ]);
+        $response->assertSessionHas('ppdb_registration_success', function (array $payload) use ($registration): bool {
+            return $payload['registration_number'] === $registration->registration_number
+                && $payload['invoice_number'] === $registration->invoice_number
+                && $payload['preferred_payment_method'] === 'QRIS'
+                && $payload['invoice_url'] === route('ppdb.public.invoice', [
+                    'institution' => $registration->institution->code,
+                    'registration' => $registration->invoice_number,
+                    'key' => $registration->invoice_access_token,
+                ]);
+        });
 
         $this->actingAs($admin)
             ->get(route('ppdb.applicants.index'))
@@ -380,11 +463,15 @@ class PpdbRegistrationTest extends TestCase
             'submitted_at' => now(),
         ]);
 
+        $targetStep = collect($setting->homepage_steps)->firstWhere('id', 'proses-seleksi');
+        $targetStatus = app(PpdbRegistrationService::class)->homepageWorkflowStatusValue($targetStep);
+
         $this->actingAs($admin);
 
         Livewire::test(ApplicantsIndex::class)
             ->call('showDetails', $registration->id)
-            ->set('status', 'verified')
+            ->assertSee('Proses Seleksi')
+            ->set('status', $targetStatus)
             ->set('internalNotes', 'Berkas sudah dicek panitia.')
             ->call('updateWorkflow')
             ->assertHasNoErrors()
@@ -392,7 +479,7 @@ class PpdbRegistrationTest extends TestCase
 
         $registration->refresh();
 
-        $this->assertSame('verified', $registration->status);
+        $this->assertSame($targetStatus, $registration->status);
         $this->assertSame('Berkas sudah dicek panitia.', $registration->internal_notes);
         $this->assertSame($admin->id, $registration->reviewed_by);
         $this->assertNotNull($registration->reviewed_at);
@@ -451,9 +538,16 @@ class PpdbRegistrationTest extends TestCase
             ]],
         ]);
 
+        $this->get(route('ppdb.public.register', $institution->code))
+            ->assertOk()
+            ->assertSee('Biaya PPDB')
+            ->assertSee('Komposisi pembayaran')
+            ->assertSee('Uang Pendaftaran')
+            ->assertSee('Rp 150.000');
+
         $this->clearPpdbRegistrationRateLimit($institution);
 
-        $this->post(route('ppdb.public.register.store', $institution->code), [
+        $response = $this->post(route('ppdb.public.register.store', $institution->code), [
             'values' => [
                 'filled_by' => 'self',
                 'full_name' => 'Calon Bayar',
@@ -463,6 +557,7 @@ class PpdbRegistrationTest extends TestCase
                 'phone' => '081234567890',
                 'address' => 'Jl. Pendaftar No. 2',
                 'jurusan' => $major->id,
+                'preferred_payment_method' => 'QRIS',
             ],
         ])->assertRedirect();
 
@@ -472,6 +567,516 @@ class PpdbRegistrationTest extends TestCase
         $this->assertSame(175000, $registration->payment_amount);
         $this->assertSame(50000, $registration->minimum_payment_amount);
         $this->assertSame('unpaid', $registration->payment_status);
+        $this->assertSame('QRIS', $registration->preferred_payment_method);
+        $this->assertStringStartsWith('INV-PPDB-', (string) $registration->invoice_number);
+        $this->assertNotNull($registration->invoice_access_token);
+        $this->assertSame('Uang Pendaftaran', data_get($registration->payment_snapshot, 'components.0.label'));
+        $this->assertSame(175000, data_get($registration->payment_snapshot, 'components.0.amount'));
+        $this->assertStringContainsString('Jurusan: '.$major->name, (string) data_get($registration->payment_snapshot, 'components.0.description'));
+
+        $response->assertSessionHas('ppdb_registration_success', function (array $payload) use ($registration): bool {
+            return $payload['registration_number'] === $registration->registration_number
+                && $payload['invoice_number'] === $registration->invoice_number
+                && (int) $payload['payment_amount'] === 175000
+                && $payload['preferred_payment_method'] === 'QRIS'
+                && data_get($payload, 'payment_components.0.label') === 'Uang Pendaftaran';
+        });
+    }
+
+    public function test_public_invoice_requires_access_key_and_allows_payment_method_change_before_payment(): void
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+
+        $setting->update([
+            'ppdb_status' => 'active',
+            'schedule_items' => [[
+                'id' => (string) Str::uuid(),
+                'name' => 'Gelombang Invoice',
+                'start_date' => now()->subDay()->toDateString(),
+                'end_date' => now()->addDay()->toDateString(),
+                'quota_type' => 'global',
+                'quota_total' => 100,
+                'path_quotas' => [],
+                'fee_scope' => 'all_majors',
+                'billing_type_id' => null,
+                'billing_type_name' => 'Uang Pendaftaran',
+                'billing_status_position' => 'after_registration',
+                'fee_amount' => 125000,
+                'original_fee_amount' => 125000,
+                'minimum_payment' => 50000,
+                'notes' => 'Pembayaran dapat dilakukan melalui metode yang dipilih.',
+                'major_prices' => [],
+                'status' => 'active',
+                'is_public' => true,
+            ]],
+        ]);
+
+        $this->clearPpdbRegistrationRateLimit($institution);
+
+        $this->post(route('ppdb.public.register.store', $institution->code), [
+            'values' => array_merge($this->validPublicRegistrationValues(), [
+                'full_name' => 'Calon Invoice',
+                'preferred_payment_method' => 'QRIS',
+            ]),
+        ])->assertRedirect();
+
+        $registration = PpdbRegistration::query()->firstOrFail();
+        $invoiceRoute = route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => $registration->invoice_access_token,
+        ]);
+
+        $this->get(route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+        ]))->assertNotFound();
+
+        $this->get(route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => 'invalid-token',
+        ]))->assertNotFound();
+
+        $this->get($invoiceRoute)
+            ->assertOk()
+            ->assertSee($registration->invoice_number)
+            ->assertSee($registration->registration_number)
+            ->assertSee('Calon Invoice')
+            ->assertSee('QRIS')
+            ->assertSee('Uang Pendaftaran')
+            ->assertSee('Rp 125.000')
+            ->assertSee('Rp 50.000')
+            ->assertSee('name="preferred_payment_method"', false)
+            ->assertSee('Tunai');
+
+        $this->from($invoiceRoute)
+            ->post(route('ppdb.public.invoice.payment-method', [
+                'institution' => $institution->code,
+                'registration' => $registration->invoice_number,
+                'key' => $registration->invoice_access_token,
+            ]), [
+                'key' => $registration->invoice_access_token,
+                'preferred_payment_method' => 'Tunai',
+            ])
+            ->assertRedirect($invoiceRoute)
+            ->assertSessionHas('ppdb_invoice_status');
+
+        $registration->refresh();
+
+        $this->assertSame('Tunai', $registration->preferred_payment_method);
+        $this->assertDatabaseHas('audit_logs', [
+            'event_name' => 'ppdb.registrations.payment-method.updated',
+            'subject_type' => 'ppdb-registration',
+            'subject_id' => $registration->id,
+        ]);
+    }
+
+    public function test_public_invoice_rejects_payment_method_change_after_payment_is_recorded(): void
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+
+        $setting->update([
+            'ppdb_status' => 'active',
+            'schedule_items' => [[
+                'id' => (string) Str::uuid(),
+                'name' => 'Gelombang Bayar',
+                'start_date' => now()->subDay()->toDateString(),
+                'end_date' => now()->addDay()->toDateString(),
+                'quota_type' => 'global',
+                'quota_total' => 100,
+                'path_quotas' => [],
+                'fee_scope' => 'all_majors',
+                'billing_type_id' => null,
+                'billing_type_name' => 'Uang Pendaftaran',
+                'billing_status_position' => 'after_registration',
+                'fee_amount' => 100000,
+                'original_fee_amount' => 100000,
+                'minimum_payment' => 100000,
+                'notes' => null,
+                'major_prices' => [],
+                'status' => 'active',
+                'is_public' => true,
+            ]],
+        ]);
+
+        $this->clearPpdbRegistrationRateLimit($institution);
+
+        $this->post(route('ppdb.public.register.store', $institution->code), [
+            'values' => array_merge($this->validPublicRegistrationValues(), [
+                'full_name' => 'Calon Sudah Bayar',
+                'preferred_payment_method' => 'Tunai',
+            ]),
+        ])->assertRedirect();
+
+        $registration = PpdbRegistration::query()->firstOrFail();
+        $invoiceRoute = route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => $registration->invoice_access_token,
+        ]);
+
+        PpdbRegistrationPayment::query()->create([
+            'ppdb_registration_id' => $registration->id,
+            'receipt_number' => 'PPDB-PAY-TEST-000001',
+            'amount' => 50000,
+            'payment_method' => 'Tunai',
+            'paid_at' => now(),
+        ]);
+
+        $registration->forceFill([
+            'payment_status' => 'partial',
+            'paid_amount' => 50000,
+        ])->save();
+
+        $this->from($invoiceRoute)
+            ->post(route('ppdb.public.invoice.payment-method', [
+                'institution' => $institution->code,
+                'registration' => $registration->invoice_number,
+                'key' => $registration->invoice_access_token,
+            ]), [
+                'key' => $registration->invoice_access_token,
+                'preferred_payment_method' => 'QRIS',
+            ])
+            ->assertRedirect($invoiceRoute)
+            ->assertSessionHasErrors('preferred_payment_method');
+
+        $this->assertSame('Tunai', $registration->refresh()->preferred_payment_method);
+    }
+
+    public function test_public_status_page_tracks_registration_payment_and_homepage_flow_by_registration_number(): void
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $selectionStep = [
+            'id' => 'ujian-tulis',
+            'name' => 'Ujian Tulis',
+            'order' => 3,
+            'description' => 'Ikuti ujian tulis sesuai jadwal yang dikirim panitia.',
+            'illustration_type' => 'none',
+            'illustration_path' => null,
+            'lottie_url' => null,
+            'icon' => 'search',
+            'is_visible' => true,
+        ];
+
+        $setting->update([
+            'ppdb_status' => 'active',
+            'homepage_steps' => [
+                [
+                    'id' => 'pendaftaran',
+                    'name' => 'Pendaftaran',
+                    'order' => 1,
+                    'description' => 'Isi formulir pendaftaran.',
+                    'illustration_type' => 'none',
+                    'illustration_path' => null,
+                    'lottie_url' => null,
+                    'icon' => 'clipboard',
+                    'is_visible' => true,
+                ],
+                [
+                    'id' => 'pembayaran',
+                    'name' => 'Pembayaran',
+                    'order' => 2,
+                    'description' => 'Selesaikan pembayaran pendaftaran.',
+                    'illustration_type' => 'none',
+                    'illustration_path' => null,
+                    'lottie_url' => null,
+                    'icon' => 'wallet',
+                    'is_visible' => true,
+                ],
+                $selectionStep,
+                [
+                    'id' => 'wawancara-nonaktif',
+                    'name' => 'Wawancara Nonaktif',
+                    'order' => 4,
+                    'description' => 'Tahap nonaktif tidak tampil.',
+                    'illustration_type' => 'none',
+                    'illustration_path' => null,
+                    'lottie_url' => null,
+                    'icon' => 'search',
+                    'is_visible' => false,
+                ],
+                [
+                    'id' => 'pengumuman',
+                    'name' => 'Pengumuman',
+                    'order' => 5,
+                    'description' => 'Cek hasil penerimaan.',
+                    'illustration_type' => 'none',
+                    'illustration_path' => null,
+                    'lottie_url' => null,
+                    'icon' => 'megaphone',
+                    'is_visible' => true,
+                ],
+            ],
+            'schedule_items' => [[
+                'id' => (string) Str::uuid(),
+                'name' => 'Gelombang Status',
+                'start_date' => now()->subDay()->toDateString(),
+                'end_date' => now()->addDay()->toDateString(),
+                'quota_type' => 'global',
+                'quota_total' => 100,
+                'path_quotas' => [],
+                'fee_scope' => 'all_majors',
+                'billing_type_id' => null,
+                'billing_type_name' => 'Uang Pendaftaran',
+                'billing_status_position' => 'after_registration',
+                'fee_amount' => 125000,
+                'original_fee_amount' => 125000,
+                'minimum_payment' => 50000,
+                'notes' => null,
+                'major_prices' => [],
+                'status' => 'active',
+                'is_public' => true,
+            ]],
+        ]);
+
+        $this->get(route('ppdb.public.show', $institution->code))
+            ->assertOk()
+            ->assertSee('Cek Status')
+            ->assertSee(route('ppdb.public.status', $institution->code), false);
+
+        $this->get(route('ppdb.public.status', $institution->code))
+            ->assertOk()
+            ->assertSee('Cek Status Pendaftaran')
+            ->assertSee('name="registration_number"', false);
+
+        $this->clearPpdbRegistrationRateLimit($institution);
+
+        $this->post(route('ppdb.public.register.store', $institution->code), [
+            'values' => array_merge($this->validPublicRegistrationValues(), [
+                'full_name' => 'Calon Status',
+                'preferred_payment_method' => 'QRIS',
+            ]),
+        ])->assertRedirect();
+
+        $registration = PpdbRegistration::query()->firstOrFail();
+        $selectionStatus = app(PpdbRegistrationService::class)->homepageWorkflowStatusValue($selectionStep);
+
+        $registration->forceFill([
+            'status' => $selectionStatus,
+            'payment_status' => 'paid',
+            'paid_amount' => $registration->payment_amount,
+            'paid_at' => now(),
+            'reviewed_at' => now(),
+        ])->save();
+
+        $this->get(route('ppdb.public.status', [
+            'institution' => $institution->code,
+            'registration_number' => $registration->registration_number,
+        ]))
+            ->assertOk()
+            ->assertSee($registration->registration_number)
+            ->assertSee($registration->invoice_number)
+            ->assertSee('Calon Status')
+            ->assertSee('Alur Pendaftaran')
+            ->assertSee('Pembayaran')
+            ->assertSee('Lunas')
+            ->assertSee('Ujian Tulis')
+            ->assertSee('Pengumuman')
+            ->assertDontSee('Wawancara Nonaktif')
+            ->assertDontSee($registration->invoice_access_token);
+
+        $this->get(route('ppdb.public.status', [
+            'institution' => $institution->code,
+            'registration_number' => 'PPDB-2026-TIDAK-ADA',
+        ]))
+            ->assertOk()
+            ->assertSee('Nomor pendaftaran tidak ditemukan');
+    }
+
+    public function test_daftar_ulang_summary_uses_configured_fees_and_required_registration_data(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $scienceMajor = Major::query()->where('code', 'science')->firstOrFail();
+        $socialMajor = Major::query()->where('code', 'social')->firstOrFail();
+
+        $setting->update([
+            're_registration_steps' => [
+                [
+                    'id' => (string) Str::uuid(),
+                    'major_id' => null,
+                    'major_name' => 'Semua jurusan',
+                    'fee_type_id' => null,
+                    'fee_type_name' => 'Uang Pangkal',
+                    'amount' => 500000,
+                    'notes' => 'Dibayar saat verifikasi daftar ulang.',
+                ],
+                [
+                    'id' => (string) Str::uuid(),
+                    'major_id' => $scienceMajor->id,
+                    'major_name' => $scienceMajor->name,
+                    'fee_type_id' => null,
+                    'fee_type_name' => 'Seragam Program IPA',
+                    'amount' => 750000,
+                    'notes' => 'Disesuaikan dengan jurusan.',
+                ],
+                [
+                    'id' => (string) Str::uuid(),
+                    'major_id' => $socialMajor->id,
+                    'major_name' => $socialMajor->name,
+                    'fee_type_id' => null,
+                    'fee_type_name' => 'Seragam Program IPS',
+                    'amount' => 900000,
+                    'notes' => 'Tidak berlaku untuk jurusan IPA.',
+                ],
+            ],
+        ]);
+
+        $registration = PpdbRegistration::query()->create([
+            'institution_id' => $institution->id,
+            'ppdb_web_setting_id' => $setting->id,
+            'academic_year_id' => $setting->academic_year_id,
+            'registration_number' => 'PPDB-20260426-DU01',
+            'invoice_number' => 'INV-PPDB-2026-DU01',
+            'invoice_access_token' => Str::random(48),
+            'applicant_name' => 'Calon Daftar Ulang',
+            'applicant_email' => 'daftar.ulang@example.test',
+            'applicant_phone' => '081233344455',
+            'status' => 'accepted',
+            'payment_status' => 'paid',
+            'preferred_payment_method' => 'Tunai',
+            'payment_amount' => 125000,
+            'minimum_payment_amount' => 125000,
+            'paid_amount' => 125000,
+            'paid_at' => now(),
+            'submitted_data' => [
+                'full_name' => 'Calon Daftar Ulang',
+                'address' => 'Jl. Daftar Ulang No. 1',
+                'jurusan' => [
+                    'value' => $scienceMajor->id,
+                    'label' => $scienceMajor->name,
+                ],
+                'preferred_payment_method' => [
+                    'value' => 'Tunai',
+                    'label' => 'Tunai',
+                ],
+            ],
+            'form_schema_snapshot' => [
+                'sections' => [
+                    [
+                        'id' => 'form-data-diri',
+                        'title' => 'Data Diri Calon Siswa',
+                        'fields' => [
+                            ['key' => 'full_name', 'label' => 'Nama Lengkap', 'input_type' => 'text', 'required' => true],
+                            ['key' => 'address', 'label' => 'Alamat', 'input_type' => 'textarea', 'required' => true],
+                            ['key' => 'jurusan', 'label' => 'Jurusan', 'input_type' => 'select', 'required' => true],
+                            ['key' => 'kartu-keluarga', 'label' => 'Kartu Keluarga', 'input_type' => 'file', 'required' => true],
+                            ['key' => 'preferred_payment_method', 'label' => 'Metode Pembayaran', 'input_type' => 'select', 'required' => true],
+                        ],
+                    ],
+                ],
+            ],
+            'submitted_at' => now(),
+        ]);
+
+        $this->get(route('ppdb.public.status', [
+            'institution' => $institution->code,
+            'registration_number' => $registration->registration_number,
+        ]))
+            ->assertOk()
+            ->assertSee('Daftar Ulang')
+            ->assertSee('Daftar ulang dibuka')
+            ->assertSee('Uang Pangkal')
+            ->assertSee('Seragam Program IPA')
+            ->assertSee('Rp 1.250.000')
+            ->assertSee('3 dari 4 data wajib sudah lengkap')
+            ->assertSee('Kartu Keluarga')
+            ->assertDontSee('Seragam Program IPS')
+            ->assertDontSee($registration->invoice_access_token);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSee('Ringkasan Daftar Ulang')
+            ->assertSee('Daftar ulang dibuka')
+            ->assertSee('Uang Pangkal')
+            ->assertSee('Seragam Program IPA')
+            ->assertSee('Rp 1.250.000')
+            ->assertSee('3 / 4')
+            ->assertSee('Kartu Keluarga')
+            ->assertDontSee('Seragam Program IPS');
+    }
+
+    public function test_admin_can_update_applicant_to_active_homepage_flow_status_from_setting(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $flowStep = [
+            'id' => 'wawancara-orang-tua',
+            'name' => 'Wawancara Orang Tua',
+            'order' => 1,
+            'description' => 'Orang tua mengikuti wawancara dengan panitia.',
+            'illustration_type' => 'none',
+            'illustration_path' => null,
+            'lottie_url' => null,
+            'icon' => 'search',
+            'is_visible' => true,
+        ];
+        $inactiveFlowStep = [
+            'id' => 'observasi-nonaktif',
+            'name' => 'Observasi Nonaktif',
+            'order' => 2,
+            'description' => 'Tahap nonaktif tidak menjadi opsi status.',
+            'illustration_type' => 'none',
+            'illustration_path' => null,
+            'lottie_url' => null,
+            'icon' => 'search',
+            'is_visible' => false,
+        ];
+        $flowStatusValue = app(PpdbRegistrationService::class)->homepageWorkflowStatusValue($flowStep);
+
+        $setting->update([
+            'homepage_steps' => [$flowStep, $inactiveFlowStep],
+        ]);
+
+        $registration = PpdbRegistration::query()->create([
+            'institution_id' => $institution->id,
+            'ppdb_web_setting_id' => $setting->id,
+            'academic_year_id' => $setting->academic_year_id,
+            'registration_number' => 'PPDB-20260426-FLOW',
+            'applicant_name' => 'Calon Alur Status',
+            'applicant_email' => 'flow@example.test',
+            'applicant_phone' => '081155566677',
+            'status' => 'verified',
+            'submitted_data' => [
+                'full_name' => 'Calon Alur Status',
+            ],
+            'form_schema_snapshot' => [
+                'sections' => [],
+            ],
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSee('Wawancara Orang Tua')
+            ->assertDontSee('Observasi Nonaktif')
+            ->set('status', $flowStatusValue)
+            ->call('updateWorkflow')
+            ->assertHasNoErrors()
+            ->assertSee('Status pendaftar berhasil diperbarui.');
+
+        $this->assertSame($flowStatusValue, $registration->refresh()->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'event_name' => 'ppdb.registrations.workflow.updated',
+            'subject_type' => 'ppdb-registration',
+            'subject_id' => $registration->id,
+        ]);
     }
 
     public function test_public_registration_rejects_honeypot_and_unsafe_uploads(): void
@@ -666,6 +1271,12 @@ class PpdbRegistrationTest extends TestCase
                 'billing_type_name' => 'Uang Pendaftaran',
                 'amount' => 100000,
                 'minimum_payment' => 100000,
+                'components' => [[
+                    'key' => 'registration_fee',
+                    'label' => 'Uang Pendaftaran',
+                    'description' => 'Gelombang: Gelombang 1',
+                    'amount' => 100000,
+                ]],
             ],
             'payment_status' => 'unpaid',
             'payment_amount' => 100000,
@@ -680,6 +1291,10 @@ class PpdbRegistrationTest extends TestCase
 
         Livewire::test(ApplicantsIndex::class)
             ->call('showDetails', $registration->id)
+            ->assertSee('Ringkasan Pembayaran PPDB')
+            ->assertSee('Komposisi tagihan')
+            ->assertSee('Uang Pendaftaran')
+            ->assertSee('Rp 100.000')
             ->set('paymentForm.amount', '100000')
             ->set('paymentForm.payment_method', 'Tunai')
             ->set('paymentForm.paid_at', now()->format('Y-m-d'))
@@ -782,6 +1397,7 @@ class PpdbRegistrationTest extends TestCase
             'phone' => '081234567890',
             'address' => 'Jl. Aman No. 1',
             'email' => 'calon.security@example.test',
+            'preferred_payment_method' => 'Tunai',
         ];
     }
 

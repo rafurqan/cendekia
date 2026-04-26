@@ -9,6 +9,7 @@ use App\Models\PpdbWebSetting;
 use App\Models\StaffInstitution;
 use App\Services\PpdbAnalyticsService;
 use App\Services\PpdbWebSettingsService;
+use App\Support\Ppdb\RichTextContent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -23,6 +24,41 @@ use Livewire\WithFileUploads;
 class WebSettings extends Component
 {
     use WithFileUploads;
+
+    protected const LOADING_TARGETS = [
+        'applyAnalyticsFilters',
+        'saveProfile',
+        'removeLogo',
+        'saveHomepageStepForm',
+        'saveHomepage',
+        'removeHomepageStep',
+        'saveScheduleForm',
+        'saveSchedules',
+        'removeSchedule',
+        'saveCustomStatusForm',
+        'saveCustomStatuses',
+        'removeCustomStatus',
+        'saveStandardForm',
+        'saveCustomFormField',
+        'saveCustomForm',
+        'removeCustomFormField',
+        'saveAdmissionPathForm',
+        'saveEducationProgramForm',
+        'saveFeeTypeForm',
+        'saveSpecialPrograms',
+        'removeAdmissionPath',
+        'removeEducationProgram',
+        'removeFeeType',
+        'saveRequirementBlockForm',
+        'saveRequirementSection',
+        'removeRequirementBlock',
+        'saveInformationBlockForm',
+        'saveInformationSection',
+        'removeInformationBlock',
+        'saveReRegistrationFeeForm',
+        'saveReRegistration',
+        'removeReRegistrationFee',
+    ];
 
     public array $tabs = [
         ['key' => 'profil', 'label' => 'Profil'],
@@ -173,6 +209,11 @@ class WebSettings extends Component
         } else {
             $this->loadAnalyticsSummary();
         }
+    }
+
+    public function settingsLoadingTargets(): string
+    {
+        return implode(',', self::LOADING_TARGETS);
     }
 
     public function render(): View
@@ -326,6 +367,7 @@ class WebSettings extends Component
         $this->editingHomepageStepId = $stepId;
         $this->homepageStepForm = [
             'id' => (string) $step['id'],
+            'order' => (int) ($step['order'] ?? 1),
             'name' => (string) $step['name'],
             'description' => (string) ($step['description'] ?? ''),
             'illustration_type' => (string) ($step['illustration_type'] ?? 'none'),
@@ -352,6 +394,7 @@ class WebSettings extends Component
 
         $validated = $this->validate([
             'homepageStepForm.name' => ['required', 'string', 'max:255'],
+            'homepageStepForm.order' => ['required', 'integer', 'min:1'],
             'homepageStepForm.description' => ['nullable', 'string', 'max:1000'],
             'homepageStepForm.illustration_type' => ['required', Rule::in(['none', 'image', 'lottie'])],
             'homepageStepForm.lottie_url' => ['nullable', 'url', 'max:500'],
@@ -401,7 +444,8 @@ class WebSettings extends Component
             ->values()
             ->all();
 
-        $steps[] = $step;
+        $insertAt = min(max((int) $form['order'], 1), count($steps) + 1) - 1;
+        array_splice($steps, $insertAt, 0, [$step]);
         $this->homepageSteps = $this->reorderHomepageSteps($steps);
         $this->cancelHomepageStepForm();
     }
@@ -424,6 +468,13 @@ class WebSettings extends Component
 
     public function saveHomepage(): void
     {
+        $this->homepageSteps = $this->reorderHomepageSteps(
+            collect($this->homepageSteps)
+                ->sortBy(fn (array $step): int => (int) ($step['order'] ?? 1))
+                ->values()
+                ->all(),
+        );
+
         $this->saveSection(
             [
                 'homepage_steps' => $this->homepageSteps,
@@ -1531,7 +1582,7 @@ class WebSettings extends Component
                 return [
                     'id' => (string) ($block['id'] ?? Str::uuid()),
                     'type' => (string) ($block['type'] ?? 'text'),
-                    'content' => (string) ($block['content'] ?? ''),
+                    'content' => RichTextContent::forEditor((string) ($block['content'] ?? '')),
                     'image_path' => $block['image_path'] ?? null,
                 ];
             })
@@ -1557,7 +1608,7 @@ class WebSettings extends Component
             $fallback[] = [
                 'id' => (string) Str::uuid(),
                 'type' => 'text',
-                'content' => (string) $legacy['description'],
+                'content' => RichTextContent::forEditor((string) $legacy['description']),
                 'image_path' => null,
             ];
         }
@@ -1601,14 +1652,17 @@ class WebSettings extends Component
 
         $validated = $this->validate([
             $formKey.'.type' => ['required', Rule::in(['text', 'image'])],
-            $formKey.'.content' => ['nullable', 'string', 'max:5000'],
+            $formKey.'.content' => ['nullable', 'string', 'max:20000'],
             $imageKey => ['nullable', 'image', 'max:10240'],
         ]);
 
         $form = $validated[$formKey];
         $imagePath = data_get($this->{$formKey}, 'image_path');
+        $content = $form['type'] === 'text'
+            ? RichTextContent::fromEditor((string) ($form['content'] ?? ''))
+            : '';
 
-        if ($form['type'] === 'text' && blank($form['content'] ?? null)) {
+        if ($form['type'] === 'text' && RichTextContent::isBlank($content)) {
             $this->addError($formKey.'.content', 'Isi teks konten terlebih dahulu.');
 
             return;
@@ -1635,7 +1689,7 @@ class WebSettings extends Component
         $block = [
             'id' => $this->{$editingKey} !== '' ? $this->{$editingKey} : (string) Str::uuid(),
             'type' => $form['type'],
-            'content' => $form['type'] === 'text' ? trim((string) ($form['content'] ?? '')) : '',
+            'content' => $content,
             'image_path' => $imagePath,
         ];
 
@@ -2003,6 +2057,7 @@ class WebSettings extends Component
     {
         return [
             'id' => '',
+            'order' => max(count($this->homepageSteps) + 1, 1),
             'name' => '',
             'description' => '',
             'illustration_type' => 'none',

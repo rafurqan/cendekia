@@ -35,6 +35,54 @@ class PpdbWebSettingsTest extends TestCase
             ->assertSeeLivewire(WebSettings::class);
     }
 
+    public function test_mutating_web_settings_actions_share_viewport_loading_overlay(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $targets = app(WebSettings::class)->settingsLoadingTargets();
+
+        foreach ([
+            'applyAnalyticsFilters',
+            'saveProfile',
+            'saveHomepageStepForm',
+            'saveHomepage',
+            'saveScheduleForm',
+            'saveSchedules',
+            'saveCustomStatusForm',
+            'saveCustomStatuses',
+            'saveStandardForm',
+            'saveCustomFormField',
+            'saveCustomForm',
+            'saveAdmissionPathForm',
+            'saveEducationProgramForm',
+            'saveFeeTypeForm',
+            'saveSpecialPrograms',
+            'saveRequirementBlockForm',
+            'saveRequirementSection',
+            'saveInformationBlockForm',
+            'saveInformationSection',
+            'saveReRegistrationFeeForm',
+            'saveReRegistration',
+            'removeLogo',
+            'removeHomepageStep',
+            'removeSchedule',
+            'removeCustomStatus',
+            'removeCustomFormField',
+            'removeAdmissionPath',
+            'removeEducationProgram',
+            'removeFeeType',
+            'removeRequirementBlock',
+            'removeInformationBlock',
+            'removeReRegistrationFee',
+        ] as $target) {
+            $this->assertStringContainsString($target, $targets);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('ppdb.web-settings'))
+            ->assertOk()
+            ->assertSee('wire:target="'.$targets.'"', false);
+    }
+
     public function test_profile_settings_can_be_saved_for_selected_institution(): void
     {
         $admin = $this->actingAsAdmin();
@@ -114,11 +162,22 @@ class PpdbWebSettingsTest extends TestCase
                 [
                     'id' => (string) Str::uuid(),
                     'name' => 'Verifikasi Berkas',
+                    'order' => 2,
                     'description' => 'Lengkapi dokumen dan tunggu verifikasi panitia.',
                     'illustration_type' => 'lottie',
                     'lottie_url' => 'https://example.test/animations/verifikasi.json',
                     'illustration_path' => null,
                     'is_visible' => true,
+                ],
+                [
+                    'id' => (string) Str::uuid(),
+                    'name' => 'Pendaftaran Awal',
+                    'order' => 1,
+                    'description' => 'Isi formulir pendaftaran lebih dulu.',
+                    'illustration_type' => 'none',
+                    'lottie_url' => null,
+                    'illustration_path' => null,
+                    'is_visible' => false,
                 ],
             ])
             ->call('saveHomepage')
@@ -228,8 +287,12 @@ class PpdbWebSettingsTest extends TestCase
 
         $setting = PpdbWebSetting::query()->where('institution_id', $institution->id)->firstOrFail();
 
-        $this->assertSame('lottie', $setting->homepage_steps[0]['illustration_type']);
-        $this->assertSame('https://example.test/animations/verifikasi.json', $setting->homepage_steps[0]['lottie_url']);
+        $this->assertSame('Pendaftaran Awal', $setting->homepage_steps[0]['name']);
+        $this->assertFalse($setting->homepage_steps[0]['is_visible']);
+        $this->assertSame('Verifikasi Berkas', $setting->homepage_steps[1]['name']);
+        $this->assertSame(2, $setting->homepage_steps[1]['order']);
+        $this->assertSame('lottie', $setting->homepage_steps[1]['illustration_type']);
+        $this->assertSame('https://example.test/animations/verifikasi.json', $setting->homepage_steps[1]['lottie_url']);
         $this->assertSame('Jalur Santri', $setting->special_programs['admission_paths'][0]['name']);
         $this->assertSame('MUKIM', $setting->special_programs['education_programs'][0]['name']);
         $this->assertSame('Uang Pendaftaran', $setting->special_programs['fee_types'][0]['name']);
@@ -257,7 +320,7 @@ class PpdbWebSettingsTest extends TestCase
         $component = Livewire::test(WebSettings::class)
             ->set('institutionId', $institution->id)
             ->call('startAddingRequirementTextBlock')
-            ->set('requirementBlockForm.content', "Dokumen wajib terbaru.\nHarap disiapkan sebelum daftar.")
+            ->set('requirementBlockForm.content', '<h2>Dokumen Wajib</h2><p>Harap disiapkan sebelum daftar.</p><ul><li>Kartu keluarga</li><li>Akta kelahiran</li></ul><a href="javascript:alert(1)" onclick="alert(2)">Link tidak aman</a><a href="https://example.test/info" onclick="alert(3)">Panduan resmi</a><script>alert(4)</script>')
             ->call('saveRequirementBlockForm')
             ->assertHasNoErrors()
             ->call('startAddingRequirementImageBlock')
@@ -267,7 +330,7 @@ class PpdbWebSettingsTest extends TestCase
             ->call('saveRequirementSection')
             ->assertHasNoErrors()
             ->call('startAddingInformationTextBlock')
-            ->set('informationBlockForm.content', 'Informasi gelombang, kontak, dan QR pendaftaran.')
+            ->set('informationBlockForm.content', '<h3>Informasi Gelombang</h3><p>Kontak panitia dan QR pendaftaran tersedia di sekolah.</p><blockquote>Datang sesuai jadwal.</blockquote>')
             ->call('saveInformationBlockForm')
             ->assertHasNoErrors()
             ->call('saveInformationSection')
@@ -278,8 +341,24 @@ class PpdbWebSettingsTest extends TestCase
         $this->assertSame('text', $setting->requirement_sections['blocks'][0]['type']);
         $this->assertSame('image', $setting->requirement_sections['blocks'][1]['type']);
         $this->assertNotEmpty($setting->requirement_sections['blocks'][1]['image_path']);
-        $this->assertSame('Informasi gelombang, kontak, dan QR pendaftaran.', $setting->information_sections['blocks'][0]['content']);
+        $this->assertStringContainsString('<h2>Dokumen Wajib</h2>', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringContainsString('<li>Kartu keluarga</li>', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringContainsString('href="https://example.test/info"', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringNotContainsString('javascript:', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringNotContainsString('onclick', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringNotContainsString('<script', $setting->requirement_sections['blocks'][0]['content']);
+        $this->assertStringContainsString('<h3>Informasi Gelombang</h3>', $setting->information_sections['blocks'][0]['content']);
+        $this->assertStringContainsString('<blockquote>Datang sesuai jadwal.</blockquote>', $setting->information_sections['blocks'][0]['content']);
         Storage::disk('public')->assertExists($setting->requirement_sections['blocks'][1]['image_path']);
+
+        $this->get(route('ppdb.public.show', $institution->code))
+            ->assertOk()
+            ->assertSee('<h2>Dokumen Wajib</h2>', false)
+            ->assertSee('<li>Kartu keluarga</li>', false)
+            ->assertSee('href="https://example.test/info"', false)
+            ->assertSee('<h3>Informasi Gelombang</h3>', false)
+            ->assertDontSee('javascript:', false)
+            ->assertDontSee('alert(4)', false);
     }
 
     public function test_custom_money_form_field_can_be_configured(): void

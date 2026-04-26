@@ -16,6 +16,14 @@ Route::get('ppdb-site/{institution:code}/pendaftaran', [PublicRegistrationContro
 Route::post('ppdb-site/{institution:code}/pendaftaran', [PublicRegistrationController::class, 'store'])
     ->middleware('throttle:ppdb-registration')
     ->name('ppdb.public.register.store');
+Route::get('ppdb-site/{institution:code}/status', [PublicRegistrationController::class, 'status'])
+    ->middleware('throttle:ppdb-registration')
+    ->name('ppdb.public.status');
+Route::get('ppdb-site/{institution:code}/invoice/{registration:invoice_number}', [PublicRegistrationController::class, 'invoice'])
+    ->name('ppdb.public.invoice');
+Route::post('ppdb-site/{institution:code}/invoice/{registration:invoice_number}/metode-pembayaran', [PublicRegistrationController::class, 'updatePaymentMethod'])
+    ->middleware('throttle:ppdb-registration')
+    ->name('ppdb.public.invoice.payment-method');
 
 Route::middleware(['auth', 'active.user'])->group(function () {
     Route::view('dashboard', 'dashboard')
@@ -93,6 +101,58 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     Route::view('finance/transactions', 'finance.transactions')
         ->middleware('can:finance.view')
         ->name('finance.transactions.index');
+
+    Route::view('academic', 'academic.index')
+        ->middleware('can:academic.view')
+        ->name('academic.index');
+
+    Route::view('academic/classes', 'academic.classes')
+        ->middleware('can:academic.view')
+        ->name('academic.classes.index');
+
+    Route::view('academic/subjects', 'academic.subjects')
+        ->middleware('can:academic.view')
+        ->name('academic.subjects.index');
+
+    Route::view('academic/schedules', 'academic.schedules')
+        ->middleware('can:academic.view')
+        ->name('academic.schedules.index');
+
+    Route::view('academic/activity-attendances', 'academic.activity-attendances')
+        ->middleware('can:academic.view')
+        ->name('academic.activity-attendances.index');
+
+    Route::view('academic/assignments', 'academic.assignments')
+        ->middleware('can:academic.view')
+        ->name('academic.assignments.index');
+
+    Route::view('academic/calendar', 'academic.calendar')
+        ->middleware('can:academic.view')
+        ->name('academic.calendar.index');
+
+    Route::view('academic/report-cards', 'academic.report-cards')
+        ->middleware('can:academic.view')
+        ->name('academic.report-cards.index');
+
+    Route::get('academic/attendances', fn () => redirect()->route('academic.attendances.students'))
+        ->middleware('can:academic.view')
+        ->name('academic.attendances.index');
+
+    Route::view('academic/attendances/students', 'academic.attendances-students')
+        ->middleware('can:academic.view')
+        ->name('academic.attendances.students');
+
+    Route::view('academic/attendances/staff', 'academic.attendances-staff')
+        ->middleware('can:academic.view')
+        ->name('academic.attendances.staff');
+
+    Route::view('academic/attendances/subjects', 'academic.attendances-subjects')
+        ->middleware('can:academic.view')
+        ->name('academic.attendances.subjects');
+
+    Route::view('academic/attendances/input', 'academic.attendance-entry')
+        ->middleware('can:academic.manage')
+        ->name('academic.attendances.entry');
 
     Route::view('users', 'users.index')
         ->middleware('can:users.view')

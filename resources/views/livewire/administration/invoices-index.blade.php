@@ -1,4 +1,8 @@
 <div class="space-y-6">
+    @php
+        $tableLoadingTargets = 'search,statusFilter,institutionFilter,quickFilter,perPage,gotoPage,nextPage,previousPage';
+    @endphp
+
     @if (session('status'))
         <section class="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900 shadow-sm">
             {{ session('status') }}
@@ -27,6 +31,8 @@
             <div class="mt-4 flex flex-wrap gap-2">
                 @foreach (['all' => 'Semua', 'overdue' => 'Tunggakan', 'paid' => 'Lunas', 'draft' => 'Draft'] as $key => $label)
                     <button type="button" wire:click="$set('quickFilter', '{{ $key }}')"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
                         class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition {{ $quickFilter === $key ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300' }}">
                         {{ $label }}
                     </button>
@@ -35,42 +41,52 @@
 
             <div class="mt-4 grid gap-3 md:grid-cols-4">
                 <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari judul / nomor"
-                    class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
-                <select wire:model.live="statusFilter" class="rounded-xl border-slate-300 text-sm shadow-sm"><option value="">Semua status</option>@foreach($statuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
-                <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm"><option value="">Semua instansi</option>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->name }}</option>@endforeach</select>
-                <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm">@foreach($perPageOptions as $option)<option value="{{ $option }}">{{ $option }} / halaman</option>@endforeach</select>
+                    class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                    wire:loading.attr="disabled"
+                    wire:target="{{ $tableLoadingTargets }}">
+                <select wire:model.live="statusFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua status</option>@foreach($statuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
+                <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua instansi</option>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->name }}</option>@endforeach</select>
+                <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}">@foreach($perPageOptions as $option)<option value="{{ $option }}">{{ $option }} / halaman</option>@endforeach</select>
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50"><tr><th class="px-6 py-3 text-left">Invoice</th><th class="px-6 py-3 text-left">Instansi</th><th class="px-6 py-3 text-left">Nominal</th><th class="px-6 py-3 text-left">Status</th><th class="px-6 py-3 text-left">Jatuh Tempo</th><th class="px-6 py-3 text-right">Aksi</th></tr></thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                    @forelse($invoices as $invoice)
-                        <tr>
-                            <td class="px-6 py-4"><div class="font-medium text-slate-900">{{ $invoice->title }}</div><div class="text-xs text-slate-500">{{ $invoice->invoice_number }}</div></td>
-                            <td class="px-6 py-4">{{ $invoice->institution?->name ?? '-' }}</td>
-                            <td class="px-6 py-4"><div>Rp {{ number_format((float)$invoice->amount,0,',','.') }}</div><div class="text-xs text-slate-500">Terbayar Rp {{ number_format((float)$invoice->paid_amount,0,',','.') }}</div></td>
-                            <td class="px-6 py-4">{{ $invoice->status?->label() ?? '-' }}</td>
-                            <td class="px-6 py-4">{{ $invoice->due_date?->format('d M Y') ?? '-' }}</td>
-                            <td class="px-6 py-4 text-right">
-                                @can(\App\Enums\PermissionName::AdministrationInvoicesManage->value)
-                                    <div class="flex justify-end gap-2">
-                                        <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="openPaymentForm('{{ $invoice->id }}')">Pembayaran</x-admin.action-button>
-                                        <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="edit('{{ $invoice->id }}')">Edit</x-admin.action-button>
-                                        <x-admin.action-button type="button" size="sm" variant="danger-outline" wire:click="delete('{{ $invoice->id }}')">Hapus</x-admin.action-button>
-                                    </div>
-                                @endcan
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500">Belum ada data tagihan.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+        <div class="relative">
+            <div wire:loading.remove wire:target="{{ $tableLoadingTargets }}">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50"><tr><th class="px-6 py-3 text-left">Invoice</th><th class="px-6 py-3 text-left">Instansi</th><th class="px-6 py-3 text-left">Nominal</th><th class="px-6 py-3 text-left">Status</th><th class="px-6 py-3 text-left">Jatuh Tempo</th><th class="px-6 py-3 text-right">Aksi</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse($invoices as $invoice)
+                                <tr>
+                                    <td class="px-6 py-4"><div class="font-medium text-slate-900">{{ $invoice->title }}</div><div class="text-xs text-slate-500">{{ $invoice->invoice_number }}</div></td>
+                                    <td class="px-6 py-4">{{ $invoice->institution?->name ?? '-' }}</td>
+                                    <td class="px-6 py-4"><div>Rp {{ number_format((float)$invoice->amount,0,',','.') }}</div><div class="text-xs text-slate-500">Terbayar Rp {{ number_format((float)$invoice->paid_amount,0,',','.') }}</div></td>
+                                    <td class="px-6 py-4">{{ $invoice->status?->label() ?? '-' }}</td>
+                                    <td class="px-6 py-4">{{ $invoice->due_date?->format('d M Y') ?? '-' }}</td>
+                                    <td class="px-6 py-4 text-right">
+                                        @can(\App\Enums\PermissionName::AdministrationInvoicesManage->value)
+                                            <div class="flex justify-end gap-2">
+                                                <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="openPaymentForm('{{ $invoice->id }}')">Pembayaran</x-admin.action-button>
+                                                <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="edit('{{ $invoice->id }}')">Edit</x-admin.action-button>
+                                                <x-admin.action-button type="button" size="sm" variant="danger-outline" wire:click="delete('{{ $invoice->id }}')">Hapus</x-admin.action-button>
+                                            </div>
+                                        @endcan
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="px-6 py-12 text-center text-sm text-slate-500">Belum ada data tagihan.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
 
-        <div class="border-t border-slate-200 px-6 py-4">{{ $invoices->links() }}</div>
+                <div class="border-t border-slate-200 px-6 py-4">{{ $invoices->links() }}</div>
+            </div>
+
+            <div class="p-6" wire:loading.block wire:target="{{ $tableLoadingTargets }}">
+                <x-admin.table-skeleton rows="6" columns="6" class="shadow-none" />
+            </div>
+        </div>
     </section>
 
     @if($showForm)

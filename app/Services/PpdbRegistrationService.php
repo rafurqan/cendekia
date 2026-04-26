@@ -46,9 +46,67 @@ class PpdbRegistrationService
         ];
     }
 
-    public function statusLabel(?string $status): string
+    /**
+     * @return array<string, string>
+     */
+    public function terminalStatusOptions(): array
     {
-        return $this->statusOptions()[$status ?? ''] ?? 'Status tidak dikenal';
+        return [
+            'accepted' => 'Diterima',
+            'rejected' => 'Ditolak',
+            'withdrawn' => 'Mundur',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function managementStatusOptions(): array
+    {
+        $options = [];
+
+        PpdbWebSetting::query()
+            ->get(['homepage_steps'])
+            ->each(function (PpdbWebSetting $setting) use (&$options): void {
+                foreach ($this->homepageWorkflowStatusOptions($setting) as $value => $label) {
+                    $options[$value] ??= $label;
+                }
+            });
+
+        return [
+            ...($options === [] ? $this->statusOptions() : $options),
+            ...$this->terminalStatusOptions(),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function workflowStatusOptions(?PpdbWebSetting $setting = null): array
+    {
+        $homepageStatuses = $this->homepageWorkflowStatusOptions($setting);
+
+        if ($homepageStatuses === []) {
+            return $this->statusOptions();
+        }
+
+        return [
+            ...$homepageStatuses,
+            ...$this->terminalStatusOptions(),
+        ];
+    }
+
+    public function statusLabel(?string $status, ?PpdbWebSetting $setting = null): string
+    {
+        return $this->workflowStatusOptions($setting)[$status ?? '']
+            ?? $this->managementStatusOptions()[$status ?? '']
+            ?? $this->statusOptions()[$status ?? '']
+            ?? 'Status tidak dikenal';
+    }
+
+    public function initialWorkflowStatus(PpdbWebSetting $setting): string
+    {
+        return array_key_first($this->homepageWorkflowStatusOptions($setting)) ?? 'new';
     }
 
     /**
@@ -70,15 +128,41 @@ class PpdbRegistrationService
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function paymentMethodOptions(): array
+    {
+        return [
+            'Tunai' => 'Tunai',
+            'QRIS' => 'QRIS',
+            'Transfer' => 'Transfer Bank',
+            'Virtual Account' => 'Virtual Account',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function publicPaymentMethodOptions(): array
+    {
+        return [
+            'Tunai' => 'Tunai',
+            'QRIS' => 'QRIS',
+        ];
+    }
+
+    /**
      * @return array{sections: array<int, array<string, mixed>>, fields: array<string, array<string, mixed>>}
      */
     public function buildPublicForm(PpdbWebSetting $setting): array
     {
         $sections = collect()
             ->push($this->submitterSection())
-            ->push($this->coreSection())
-            ->merge($this->standardSections($setting))
-            ->merge($this->customSections($setting))
+            ->merge($this->standardSections($setting));
+
+        $sections = $this->mergeCoreIdentitySection($sections);
+        $sections = $this->mergeCustomSections($sections, $setting)
+            ->push($this->paymentSection())
             ->filter(fn (array $section): bool => count($section['fields']) > 0)
             ->values();
 
@@ -89,6 +173,35 @@ class PpdbRegistrationService
                 ->mapWithKeys(fn (array $field): array => [$field['key'] => $field])
                 ->all(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $sections
+     * @return Collection<int, array<string, mixed>>
+     */
+    protected function mergeCoreIdentitySection(Collection $sections): Collection
+    {
+        $coreSection = $this->coreSection();
+
+        foreach ($sections as $index => $section) {
+            if ((string) ($section['id'] ?? '') !== 'form-data-diri') {
+                continue;
+            }
+
+            $section['title'] = $coreSection['title'];
+            $section['description'] = 'Lengkapi identitas dan informasi calon siswa sesuai dokumen resmi.';
+            $section['fields'] = array_merge($coreSection['fields'], $section['fields']);
+            $items = $sections->values()->all();
+            array_splice($items, (int) $index, 1);
+            array_splice($items, 1, 0, [$section]);
+
+            return collect($items);
+        }
+
+        $items = $sections->values()->all();
+        array_splice($items, 1, 0, [$coreSection]);
+
+        return collect($items);
     }
 
     public function registrationIsOpen(PpdbWebSetting $setting): bool
@@ -134,18 +247,22 @@ class PpdbRegistrationService
             }
 
             $paymentSnapshot = $this->paymentSnapshotForSubmission($setting, $submittedData);
+            $preferredPaymentMethod = $this->preferredPaymentMethodFromSubmittedData($submittedData);
 
             $registration = PpdbRegistration::query()->create([
                 'institution_id' => $setting->institution_id,
                 'ppdb_web_setting_id' => $setting->id,
                 'academic_year_id' => $setting->academic_year_id,
                 'registration_number' => $this->nextRegistrationNumber($setting),
+                'invoice_number' => $this->nextInvoiceNumber($setting),
+                'invoice_access_token' => Str::random(48),
                 'applicant_name' => (string) ($validatedValues['full_name'] ?? 'Pendaftar PPDB'),
                 'applicant_email' => filled($validatedValues['email'] ?? null) ? (string) $validatedValues['email'] : null,
                 'applicant_phone' => filled($validatedValues['phone'] ?? null) ? (string) $validatedValues['phone'] : null,
-                'status' => 'new',
+                'status' => $this->initialWorkflowStatus($setting),
                 'payment_snapshot' => $paymentSnapshot,
                 'payment_status' => $paymentSnapshot['amount'] <= 0 ? 'free' : 'unpaid',
+                'preferred_payment_method' => $preferredPaymentMethod,
                 'payment_amount' => $paymentSnapshot['amount'],
                 'minimum_payment_amount' => $paymentSnapshot['minimum_payment'],
                 'paid_amount' => 0,
@@ -165,11 +282,13 @@ class PpdbRegistrationService
                     'status' => $registration->status,
                     'payment_status' => $registration->payment_status,
                     'payment_amount' => $registration->payment_amount,
+                    'preferred_payment_method' => $registration->preferred_payment_method,
                 ],
                 context: [
                     'institution_id' => $registration->institution_id,
                     'academic_year_id' => $registration->academic_year_id,
                     'registration_number' => $registration->registration_number,
+                    'invoice_number' => $registration->invoice_number,
                 ],
             ));
 
@@ -210,11 +329,13 @@ class PpdbRegistrationService
                 'original_amount' => 0,
                 'minimum_payment' => 0,
                 'fee_scope' => 'all_majors',
+                'components' => [],
                 'notes' => 'Belum ada setting jadwal/biaya aktif saat pendaftaran dikirim.',
             ];
         }
 
         $amount = (int) ($schedule['fee_amount'] ?? 0);
+        $selectedMajorName = null;
 
         if (($schedule['fee_scope'] ?? 'all_majors') === 'per_major' && filled($majorId)) {
             $majorPrice = collect($schedule['major_prices'] ?? [])
@@ -222,8 +343,11 @@ class PpdbRegistrationService
 
             if ($majorPrice) {
                 $amount = (int) ($majorPrice['amount'] ?? $amount);
+                $selectedMajorName = (string) ($majorPrice['major_name'] ?? '');
             }
         }
+
+        $components = $this->paymentComponentsForSchedule($schedule, max(0, $amount), $selectedMajorName);
 
         return [
             'schedule_id' => (string) ($schedule['id'] ?? ''),
@@ -234,8 +358,368 @@ class PpdbRegistrationService
             'original_amount' => max(0, (int) ($schedule['original_fee_amount'] ?? 0)),
             'minimum_payment' => max(0, (int) ($schedule['minimum_payment'] ?? 0)),
             'fee_scope' => (string) ($schedule['fee_scope'] ?? 'all_majors'),
+            'components' => $components,
             'notes' => trim((string) ($schedule['notes'] ?? '')),
         ];
+    }
+
+    public function updatePreferredPaymentMethod(PpdbRegistration $registration, string $paymentMethod): PpdbRegistration
+    {
+        $validated = Validator::make([
+            'preferred_payment_method' => $paymentMethod,
+        ], [
+            'preferred_payment_method' => ['required', Rule::in(array_keys($this->publicPaymentMethodOptions()))],
+        ], attributes: [
+            'preferred_payment_method' => 'metode pembayaran',
+        ])->validate();
+
+        if ((int) $registration->paid_amount > 0 || in_array($registration->payment_status, ['paid', 'free'], true)) {
+            throw ValidationException::withMessages([
+                'preferred_payment_method' => 'Metode pembayaran tidak dapat diubah setelah pembayaran tercatat.',
+            ]);
+        }
+
+        $registration->forceFill([
+            'preferred_payment_method' => $validated['preferred_payment_method'],
+        ])->save();
+
+        event(new ActivityOccurred(
+            eventName: 'ppdb.registrations.payment-method.updated',
+            category: 'members',
+            description: 'Metode pembayaran invoice PPDB diperbarui.',
+            actor: Auth::user(),
+            subject: $registration->fresh(),
+            changes: [
+                'preferred_payment_method' => $validated['preferred_payment_method'],
+            ],
+            context: [
+                'registration_number' => $registration->registration_number,
+                'invoice_number' => $registration->invoice_number,
+                'institution_id' => $registration->institution_id,
+            ],
+        ));
+
+        return $registration->fresh(['institution', 'academicYear', 'payments']);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function publicTrackingTimeline(PpdbRegistration $registration): array
+    {
+        $registration->loadMissing(['setting', 'payments']);
+
+        $definitions = $this->homepageTrackingDefinitions($registration->setting);
+
+        if ($definitions === []) {
+            return $this->legacyTrackingTimeline($registration);
+        }
+
+        $paymentAmount = (int) $registration->payment_amount;
+        $paidAmount = (int) $registration->paid_amount;
+        $remainingAmount = max(0, $paymentAmount - $paidAmount);
+        $paymentIsComplete = $paymentAmount <= 0 || in_array($registration->payment_status, ['paid', 'free'], true);
+        $paymentIsStarted = $paidAmount > 0 || $paymentIsComplete;
+        $paymentIndex = collect($definitions)->search(fn (array $definition): bool => $definition['kind'] === 'payment');
+        $currentStatus = (string) $registration->status;
+        $currentIndex = $this->trackingIndexForStatus($currentStatus, $definitions);
+
+        if ($paymentIndex !== false && ! $paymentIsComplete) {
+            $currentIndex = $paymentIndex;
+        } elseif ($paymentIndex !== false && $paymentIsComplete && $currentIndex !== false && $currentIndex <= $paymentIndex) {
+            $currentIndex = min($paymentIndex + 1, count($definitions) - 1);
+        }
+
+        $terminalStatus = $this->terminalStatusOptions()[$currentStatus] ?? null;
+        $lastIndex = count($definitions) - 1;
+
+        return collect($definitions)
+            ->map(function (array $definition, int $index) use ($registration, $remainingAmount, $paymentAmount, $paymentIsComplete, $paymentIsStarted, $paymentIndex, $currentIndex, $currentStatus, $terminalStatus, $lastIndex): array {
+                $state = $this->trackingState($index, $currentIndex, $currentStatus, $terminalStatus, $lastIndex);
+                $label = $definition['label'];
+                $description = $definition['description'];
+                $meta = null;
+
+                if ($definition['kind'] === 'registration') {
+                    $state = 'done';
+                    $meta = $registration->submitted_at?->format('d M Y H:i');
+                }
+
+                if ($definition['kind'] === 'payment') {
+                    $state = match (true) {
+                        $paymentIsComplete => 'done',
+                        $paymentIsStarted => 'current',
+                        $paymentAmount > 0 => 'current',
+                        default => 'pending',
+                    };
+                    $label = $this->paymentStatusLabel($registration->payment_status);
+                    $description = $this->paymentTrackingDescription($registration, $remainingAmount);
+                    $meta = $registration->invoice_number;
+                }
+
+                if ($paymentIndex !== false && $index > $paymentIndex && ! $paymentIsComplete) {
+                    $state = 'pending';
+                }
+
+                if ($terminalStatus !== null && $index === $lastIndex) {
+                    $label = $terminalStatus;
+                    $description = match ($currentStatus) {
+                        'accepted' => 'Pendaftar dinyatakan diterima sebagai calon siswa.',
+                        'rejected' => 'Pendaftar belum dinyatakan diterima pada proses PPDB ini.',
+                        'withdrawn' => 'Pendaftaran tidak dilanjutkan oleh pendaftar atau panitia.',
+                        default => $description,
+                    };
+                }
+
+                return [
+                    'key' => 'homepage-'.$definition['value'],
+                    'title' => $definition['title'],
+                    'label' => $label,
+                    'description' => $description,
+                    'state' => $state,
+                    'meta' => $meta,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function reRegistrationSummary(PpdbRegistration $registration): array
+    {
+        $registration->loadMissing(['setting', 'student']);
+
+        $setting = $registration->setting;
+        $majorId = $this->registrationMajorId($registration);
+        $majorName = $this->registrationMajorName($registration);
+        $components = $this->reRegistrationFeeComponents($setting, $majorId, $majorName);
+        $completionItems = $this->reRegistrationCompletionItems($registration);
+        $missingItems = collect($completionItems)
+            ->filter(fn (array $item): bool => ! (bool) ($item['is_complete'] ?? false))
+            ->values()
+            ->all();
+        $state = $this->reRegistrationState($registration);
+        $hasConfiguredStep = $this->hasReRegistrationHomepageStep($setting);
+
+        return [
+            'should_render' => $hasConfiguredStep || $components !== [] || $completionItems !== [],
+            'state' => $state,
+            'state_label' => $this->reRegistrationStateLabel($state),
+            'description' => $this->reRegistrationStateDescription($state),
+            'major_name' => $majorName ?: 'Umum / semua jurusan',
+            'components' => $components,
+            'total_amount' => collect($components)->sum(fn (array $component): int => (int) ($component['amount'] ?? 0)),
+            'completion_items' => $completionItems,
+            'missing_items' => $missingItems,
+            'completed_count' => count($completionItems) - count($missingItems),
+            'total_required' => count($completionItems),
+            'contact_name' => $setting?->registration_contact_name,
+            'contact_phone' => $setting?->registration_contact_phone,
+        ];
+    }
+
+    protected function registrationMajorId(PpdbRegistration $registration): ?string
+    {
+        $majorId = data_get($registration->submitted_data, 'jurusan.value', data_get($registration->submitted_data, 'jurusan'));
+
+        return filled($majorId) ? (string) $majorId : null;
+    }
+
+    protected function registrationMajorName(PpdbRegistration $registration): ?string
+    {
+        $majorName = data_get($registration->submitted_data, 'jurusan.label');
+
+        if (filled($majorName)) {
+            return (string) $majorName;
+        }
+
+        $majorId = $this->registrationMajorId($registration);
+
+        if (blank($majorId)) {
+            return null;
+        }
+
+        return Major::query()->whereKey($majorId)->value('name');
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function reRegistrationFeeComponents(?PpdbWebSetting $setting, ?string $majorId, ?string $majorName): array
+    {
+        if (! $setting) {
+            return [];
+        }
+
+        return collect($setting->re_registration_steps ?? [])
+            ->filter(function (array $step) use ($majorId): bool {
+                $stepMajorId = blank($step['major_id'] ?? null) ? null : (string) $step['major_id'];
+
+                return $stepMajorId === null || (filled($majorId) && $stepMajorId === $majorId);
+            })
+            ->map(function (array $step) use ($majorName): array {
+                $stepMajorId = blank($step['major_id'] ?? null) ? null : (string) $step['major_id'];
+                $resolvedMajorName = $stepMajorId === null
+                    ? 'Semua jurusan'
+                    : (string) ($step['major_name'] ?? $majorName ?? 'Jurusan terpilih');
+                $notes = trim((string) ($step['notes'] ?? ''));
+                $descriptionParts = array_filter([
+                    'Jurusan: '.$resolvedMajorName,
+                    $notes !== '' ? $notes : null,
+                ]);
+
+                return [
+                    'key' => (string) ($step['id'] ?? Str::uuid()),
+                    'label' => (string) ($step['fee_type_name'] ?? 'Biaya Daftar Ulang'),
+                    'description' => implode(' · ', $descriptionParts),
+                    'amount' => max(0, (int) ($step['amount'] ?? 0)),
+                    'notes' => $notes,
+                    'major_name' => $resolvedMajorName,
+                ];
+            })
+            ->filter(fn (array $component): bool => filled($component['label']) && (int) $component['amount'] >= 0)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function reRegistrationCompletionItems(PpdbRegistration $registration): array
+    {
+        return collect(data_get($registration->form_schema_snapshot, 'sections', []))
+            ->flatMap(fn (array $section): array => collect($section['fields'] ?? [])
+                ->map(fn (array $field): array => [
+                    ...$field,
+                    'section_title' => (string) ($section['title'] ?? 'Data Pendaftaran'),
+                ])
+                ->all())
+            ->filter(fn (array $field): bool => $this->fieldIsRequiredForRegistration($field, $registration))
+            ->reject(fn (array $field): bool => $this->fieldIsOperationalForReRegistration($field))
+            ->map(function (array $field) use ($registration): array {
+                $key = (string) ($field['key'] ?? '');
+                $valueExists = array_key_exists($key, $registration->submitted_data ?? []);
+                $value = data_get($registration->submitted_data, $key);
+
+                return [
+                    'key' => $key,
+                    'label' => (string) ($field['label'] ?? Str::headline(str_replace(['-', '_'], ' ', $key))),
+                    'section_title' => (string) ($field['section_title'] ?? 'Data Pendaftaran'),
+                    'is_complete' => $this->submittedValueIsComplete($value, $valueExists),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    protected function fieldIsRequiredForRegistration(array $field, PpdbRegistration $registration): bool
+    {
+        if ((bool) ($field['required'] ?? false)) {
+            return true;
+        }
+
+        $requiredWhen = $field['required_when'] ?? null;
+
+        if (! is_array($requiredWhen)) {
+            return false;
+        }
+
+        $targetField = (string) ($requiredWhen['field'] ?? '');
+        $expectedValue = (string) ($requiredWhen['value'] ?? '');
+        $actualValue = data_get($registration->submitted_data, $targetField.'.value', data_get($registration->submitted_data, $targetField));
+
+        return $targetField !== '' && (string) $actualValue === $expectedValue;
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    protected function fieldIsOperationalForReRegistration(array $field): bool
+    {
+        $key = (string) ($field['key'] ?? '');
+
+        return $key === ''
+            || in_array($key, ['filled_by', 'preferred_payment_method'], true)
+            || Str::startsWith($key, 'submitter_');
+    }
+
+    protected function submittedValueIsComplete(mixed $value, bool $valueExists): bool
+    {
+        if (! $valueExists || $value === null) {
+            return false;
+        }
+
+        if (is_array($value)) {
+            return filled($value['path'] ?? null)
+                || filled($value['value'] ?? null)
+                || filled($value['label'] ?? null)
+                || collect($value)->contains(fn (mixed $item): bool => filled($item));
+        }
+
+        return is_bool($value) || is_numeric($value) || filled($value);
+    }
+
+    protected function reRegistrationState(PpdbRegistration $registration): string
+    {
+        if (in_array($registration->status, ['rejected', 'withdrawn'], true)) {
+            return 'closed';
+        }
+
+        if ($registration->student_id || $registration->converted_at) {
+            return 'completed';
+        }
+
+        if ($registration->status === 'accepted' || $this->registrationIsOnReRegistrationStep($registration)) {
+            return 'open';
+        }
+
+        return 'waiting';
+    }
+
+    protected function registrationIsOnReRegistrationStep(PpdbRegistration $registration): bool
+    {
+        if (! $registration->setting) {
+            return false;
+        }
+
+        return collect($registration->setting->homepage_steps ?? [])
+            ->filter(fn (array $step): bool => $this->homepageStepIsActive($step) && $this->homepageStepIsReRegistration($step))
+            ->contains(fn (array $step): bool => $this->homepageWorkflowStatusValue($step) === $registration->status);
+    }
+
+    protected function reRegistrationStateLabel(string $state): string
+    {
+        return match ($state) {
+            'open' => 'Daftar ulang dibuka',
+            'completed' => 'Daftar ulang selesai',
+            'closed' => 'Tidak dilanjutkan',
+            default => 'Menunggu hasil penerimaan',
+        };
+    }
+
+    protected function reRegistrationStateDescription(string $state): string
+    {
+        return match ($state) {
+            'open' => 'Pendaftar sudah dapat menyiapkan biaya dan kelengkapan data daftar ulang sesuai instruksi panitia.',
+            'completed' => 'Pendaftar sudah dikonversi menjadi siswa aktif.',
+            'closed' => 'Proses daftar ulang tidak dibuka karena pendaftaran tidak dilanjutkan.',
+            default => 'Daftar ulang dibuka setelah pendaftar dinyatakan diterima atau dipindahkan ke tahap daftar ulang.',
+        };
+    }
+
+    protected function hasReRegistrationHomepageStep(?PpdbWebSetting $setting): bool
+    {
+        if (! $setting) {
+            return false;
+        }
+
+        return collect($setting->homepage_steps ?? [])
+            ->contains(fn (array $step): bool => $this->homepageStepIsActive($step) && $this->homepageStepIsReRegistration($step));
     }
 
     public function recordPayment(PpdbRegistration $registration, array $attributes): PpdbRegistrationPayment
@@ -596,9 +1080,374 @@ class PpdbRegistrationService
         return 'PPDB-'.$year.'-'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
+    protected function nextInvoiceNumber(PpdbWebSetting $setting): string
+    {
+        $year = (string) ($setting->academicYear?->start_date?->format('Y') ?: Carbon::now()->format('Y'));
+
+        $sequence = PpdbRegistration::query()
+            ->whereYear('submitted_at', (int) $year)
+            ->count() + 1;
+
+        return 'INV-PPDB-'.$year.'-'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+    }
+
     protected function generateReceiptNumber(): string
     {
         return 'PPDB-PAY-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
+    }
+
+    /**
+     * @param  array<string, mixed>  $schedule
+     * @return array<int, array{key: string, label: string, description: string|null, amount: int}>
+     */
+    protected function paymentComponentsForSchedule(array $schedule, int $amount, ?string $selectedMajorName): array
+    {
+        if ($amount <= 0) {
+            return [];
+        }
+
+        $descriptionParts = array_filter([
+            filled($schedule['name'] ?? null) ? 'Gelombang: '.(string) $schedule['name'] : null,
+            filled($selectedMajorName) ? 'Jurusan: '.$selectedMajorName : null,
+        ]);
+
+        return [[
+            'key' => 'registration_fee',
+            'label' => (string) ($schedule['billing_type_name'] ?? 'Biaya Pendaftaran'),
+            'description' => $descriptionParts === [] ? null : implode(' · ', $descriptionParts),
+            'amount' => $amount,
+        ]];
+    }
+
+    protected function paymentTrackingDescription(PpdbRegistration $registration, int $remainingAmount): string
+    {
+        if ((int) $registration->payment_amount <= 0 || $registration->payment_status === 'free') {
+            return 'Pendaftaran ini tidak memiliki tagihan pembayaran.';
+        }
+
+        if ($registration->payment_status === 'paid') {
+            return 'Pembayaran sudah lunas dan pendaftar dapat mengikuti tahap penerimaan berikutnya.';
+        }
+
+        if ($registration->payment_status === 'partial') {
+            return 'Pembayaran sudah tercatat sebagian. Sisa tagihan Rp '.number_format($remainingAmount, 0, ',', '.').'.';
+        }
+
+        return 'Invoice sudah tersedia. Pembayaran belum tercatat oleh panitia.';
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function legacyTrackingTimeline(PpdbRegistration $registration): array
+    {
+        $paymentAmount = (int) $registration->payment_amount;
+        $paidAmount = (int) $registration->paid_amount;
+        $remainingAmount = max(0, $paymentAmount - $paidAmount);
+        $paymentIsComplete = $paymentAmount <= 0 || in_array($registration->payment_status, ['paid', 'free'], true);
+        $paymentIsStarted = $paidAmount > 0 || $paymentIsComplete;
+
+        return [
+            [
+                'key' => 'registration',
+                'title' => 'Pendaftaran',
+                'label' => 'Form pendaftaran diterima',
+                'description' => 'Data pendaftaran sudah masuk ke sistem panitia.',
+                'state' => 'done',
+                'meta' => $registration->submitted_at?->format('d M Y H:i'),
+            ],
+            [
+                'key' => 'payment',
+                'title' => 'Pembayaran',
+                'label' => $this->paymentStatusLabel($registration->payment_status),
+                'description' => $this->paymentTrackingDescription($registration, $remainingAmount),
+                'state' => match (true) {
+                    $paymentIsComplete => 'done',
+                    $paymentIsStarted => 'current',
+                    $paymentAmount > 0 => 'current',
+                    default => 'pending',
+                },
+                'meta' => $registration->invoice_number,
+            ],
+            ...$this->admissionTrackingSteps($registration, $paymentIsComplete),
+        ];
+    }
+
+    /**
+     * @return array<int, array{value: string, title: string, label: string, description: string, kind: string}>
+     */
+    protected function homepageTrackingDefinitions(?PpdbWebSetting $setting): array
+    {
+        if (! $setting) {
+            return [];
+        }
+
+        return collect($setting->homepage_steps ?? [])
+            ->filter(fn (array $step): bool => $this->homepageStepIsActive($step))
+            ->sortBy(fn (array $step): int => (int) ($step['order'] ?? 1))
+            ->values()
+            ->map(function (array $step): array {
+                $name = (string) ($step['name'] ?? 'Tahap Pendaftaran');
+                $description = trim((string) ($step['description'] ?? ''));
+
+                return [
+                    'value' => $this->homepageWorkflowStatusValue($step),
+                    'title' => $name,
+                    'label' => $name,
+                    'description' => $description !== '' ? $description : 'Tahap ini mengikuti alur pendaftaran yang ditentukan panitia.',
+                    'kind' => $this->homepageStepKind($step),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $definitions
+     */
+    protected function trackingIndexForStatus(string $status, array $definitions): int|false
+    {
+        $directIndex = collect($definitions)->search(fn (array $definition): bool => $definition['value'] === $status);
+
+        if ($directIndex !== false) {
+            return $directIndex;
+        }
+
+        if ($status === 'new') {
+            $registrationIndex = collect($definitions)->search(fn (array $definition): bool => $definition['kind'] === 'registration');
+
+            return $registrationIndex !== false ? $registrationIndex : 0;
+        }
+
+        if (in_array($status, ['needs_revision', 'verified'], true)) {
+            $admissionIndex = collect($definitions)->search(fn (array $definition): bool => in_array($definition['kind'], ['admission', 'result'], true));
+
+            return $admissionIndex !== false ? $admissionIndex : max(0, count($definitions) - 1);
+        }
+
+        if (array_key_exists($status, $this->terminalStatusOptions())) {
+            return max(0, count($definitions) - 1);
+        }
+
+        return false;
+    }
+
+    protected function trackingState(int $index, int|false $currentIndex, string $currentStatus, ?string $terminalStatus, int $lastIndex): string
+    {
+        if ($terminalStatus !== null) {
+            return match (true) {
+                $index < $lastIndex => 'done',
+                $currentStatus === 'accepted' => 'done',
+                default => 'failed',
+            };
+        }
+
+        if ($currentIndex === false) {
+            return 'pending';
+        }
+
+        return match (true) {
+            $index < $currentIndex => 'done',
+            $index === $currentIndex => 'current',
+            default => 'pending',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     */
+    protected function homepageStepKind(array $step): string
+    {
+        $text = Str::of(($step['id'] ?? '').' '.($step['name'] ?? ''))->lower();
+
+        if (Str::contains($text, ['bayar', 'pembayaran', 'invoice'])) {
+            return 'payment';
+        }
+
+        if ($this->homepageStepIsReRegistration($step)) {
+            return 're_registration';
+        }
+
+        if (Str::contains($text, ['daftar ulang', 'pengumuman', 'hasil', 'diterima'])) {
+            return 'result';
+        }
+
+        if (Str::contains($text, ['pendaftaran', 'registrasi'])) {
+            return 'registration';
+        }
+
+        return 'admission';
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     */
+    protected function homepageStepIsReRegistration(array $step): bool
+    {
+        $text = Str::of(($step['id'] ?? '').' '.($step['name'] ?? ''))->lower();
+
+        return Str::contains($text, ['daftar ulang', 'registrasi ulang']);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function admissionTrackingSteps(PpdbRegistration $registration, bool $paymentIsComplete): array
+    {
+        $definitions = $this->admissionStatusDefinitions($registration->setting);
+        $currentStatus = (string) $registration->status;
+        $currentIndex = collect($definitions)->search(fn (array $definition): bool => $definition['value'] === $currentStatus);
+        $paymentBlocksInitialReview = ! $paymentIsComplete && $currentStatus === 'new';
+
+        return collect($definitions)
+            ->map(function (array $definition, int $index) use ($currentIndex, $currentStatus, $paymentBlocksInitialReview): array {
+                $state = 'pending';
+
+                if (! $paymentBlocksInitialReview && $currentIndex !== false) {
+                    $state = match (true) {
+                        $index < $currentIndex => 'done',
+                        $index === $currentIndex && in_array($currentStatus, ['rejected', 'withdrawn'], true) => 'failed',
+                        $index === $currentIndex && $currentStatus === 'needs_revision' => 'blocked',
+                        $index === $currentIndex && $currentStatus === 'accepted' => 'done',
+                        $index === $currentIndex => 'current',
+                        default => 'pending',
+                    };
+                }
+
+                return [
+                    'key' => 'admission-'.$definition['value'],
+                    'title' => $definition['title'],
+                    'label' => $definition['label'],
+                    'description' => $definition['description'],
+                    'state' => $state,
+                    'meta' => null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{value: string, title: string, label: string, description: string}>
+     */
+    protected function admissionStatusDefinitions(?PpdbWebSetting $setting): array
+    {
+        $definitions = [
+            [
+                'value' => 'new',
+                'title' => 'Review Awal',
+                'label' => 'Menunggu review panitia',
+                'description' => 'Panitia akan mengecek data pendaftaran yang sudah dikirim.',
+            ],
+            [
+                'value' => 'needs_revision',
+                'title' => 'Perbaikan Data',
+                'label' => 'Perlu dilengkapi',
+                'description' => 'Ada data atau dokumen yang perlu dilengkapi sesuai arahan panitia.',
+            ],
+            [
+                'value' => 'verified',
+                'title' => 'Verifikasi Berkas',
+                'label' => 'Berkas diverifikasi',
+                'description' => 'Data pendaftar sudah lolos pengecekan awal panitia.',
+            ],
+        ];
+
+        foreach ($this->customWorkflowStatusOptions($setting) as $value => $label) {
+            $definitions[] = [
+                'value' => $value,
+                'title' => $label,
+                'label' => $label,
+                'description' => 'Tahap penerimaan sesuai pengaturan PPDB instansi.',
+            ];
+        }
+
+        return [
+            ...$definitions,
+            [
+                'value' => 'accepted',
+                'title' => 'Hasil Penerimaan',
+                'label' => 'Diterima',
+                'description' => 'Pendaftar dinyatakan diterima sebagai calon siswa.',
+            ],
+            [
+                'value' => 'rejected',
+                'title' => 'Hasil Penerimaan',
+                'label' => 'Tidak diterima',
+                'description' => 'Pendaftar belum dinyatakan diterima pada proses PPDB ini.',
+            ],
+            [
+                'value' => 'withdrawn',
+                'title' => 'Pengunduran Diri',
+                'label' => 'Mengundurkan diri',
+                'description' => 'Pendaftaran tidak dilanjutkan oleh pendaftar atau panitia.',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function homepageWorkflowStatusOptions(?PpdbWebSetting $setting): array
+    {
+        if (! $setting) {
+            return [];
+        }
+
+        return collect($setting->homepage_steps ?? [])
+            ->filter(fn (array $step): bool => $this->homepageStepIsActive($step))
+            ->sortBy(fn (array $step): int => (int) ($step['order'] ?? 1))
+            ->mapWithKeys(fn (array $step): array => [
+                $this->homepageWorkflowStatusValue($step) => (string) ($step['name'] ?? 'Tahap Pendaftaran'),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     */
+    protected function homepageStepIsActive(array $step): bool
+    {
+        return (bool) ($step['is_active'] ?? ($step['is_visible'] ?? true));
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     */
+    public function homepageWorkflowStatusValue(array $step): string
+    {
+        $id = Str::slug((string) ($step['id'] ?? ''), '_');
+        $source = $id !== '' ? $id : Str::slug((string) ($step['name'] ?? 'tahap'), '_');
+
+        return Str::lower('flow_'.substr($source, 0, 27));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function customWorkflowStatusOptions(?PpdbWebSetting $setting): array
+    {
+        if (! $setting) {
+            return [];
+        }
+
+        return collect($setting->custom_statuses ?? [])
+            ->filter(fn (array $status): bool => (bool) ($status['is_active'] ?? true))
+            ->sortBy(fn (array $status): int => (int) ($status['order'] ?? 1))
+            ->mapWithKeys(fn (array $status): array => [
+                $this->customWorkflowStatusValue($status) => (string) ($status['name'] ?? 'Tahap Penerimaan'),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     */
+    public function customWorkflowStatusValue(array $status): string
+    {
+        $id = preg_replace('/[^A-Za-z0-9]+/', '', (string) ($status['id'] ?? ''));
+        $source = $id !== '' ? $id : Str::slug((string) ($status['name'] ?? 'status'), '_');
+
+        return Str::lower('custom_'.substr($source, 0, 24));
     }
 
     protected function nullIfBlank(mixed $value): mixed
@@ -685,6 +1534,40 @@ class PpdbRegistrationService
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    protected function paymentSection(): array
+    {
+        return [
+            'id' => 'pembayaran',
+            'title' => 'Pembayaran',
+            'description' => 'Pilih metode pembayaran awal untuk tagihan PPDB. Metode ini masih dapat diubah dari halaman invoice selama pembayaran belum tercatat.',
+            'fields' => [
+                $this->field('preferred_payment_method', 'Metode Pembayaran', 'select', true, [
+                    'options' => collect($this->publicPaymentMethodOptions())
+                        ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
+                        ->values()
+                        ->all(),
+                ]),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $submittedData
+     */
+    protected function preferredPaymentMethodFromSubmittedData(array $submittedData): string
+    {
+        $value = data_get($submittedData, 'preferred_payment_method.value', data_get($submittedData, 'preferred_payment_method'));
+
+        if (array_key_exists((string) $value, $this->publicPaymentMethodOptions())) {
+            return (string) $value;
+        }
+
+        return 'Tunai';
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     protected function standardSections(PpdbWebSetting $setting): array
@@ -710,26 +1593,94 @@ class PpdbRegistrationService
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @param  Collection<int, array<string, mixed>>  $sections
+     * @return Collection<int, array<string, mixed>>
      */
-    protected function customSections(PpdbWebSetting $setting): array
+    protected function mergeCustomSections(Collection $sections, PpdbWebSetting $setting): Collection
     {
-        return collect($setting->custom_form_sections ?? [])
+        collect($setting->custom_form_sections ?? [])
             ->filter(fn (array $field): bool => (bool) ($field['is_visible'] ?? false))
             ->groupBy(fn (array $field): string => (string) ($field['category'] ?? 'Informasi Tambahan'))
-            ->map(function (Collection $fields, string $category): array {
-                return [
+            ->each(function (Collection $fields, string $category) use ($sections): void {
+                $mappedFields = $fields
+                    ->map(fn (array $field): array => $this->mapCustomField($field))
+                    ->values()
+                    ->all();
+
+                $targetIndex = $this->customCategorySectionIndex($sections, $category);
+
+                if ($targetIndex !== null) {
+                    $targetSection = $sections->get($targetIndex);
+                    $targetSection['fields'] = array_merge($targetSection['fields'], $mappedFields);
+                    $sections->put($targetIndex, $targetSection);
+
+                    return;
+                }
+
+                $sections->push([
                     'id' => 'custom-'.Str::slug($category),
                     'title' => $category,
                     'description' => 'Lengkapi informasi tambahan yang diminta oleh panitia PPDB.',
-                    'fields' => $fields
-                        ->map(fn (array $field): array => $this->mapCustomField($field))
-                        ->values()
-                        ->all(),
-                ];
-            })
-            ->values()
-            ->all();
+                    'fields' => $mappedFields,
+                ]);
+            });
+
+        return $sections->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $sections
+     */
+    protected function customCategorySectionIndex(Collection $sections, string $category): ?int
+    {
+        $targetSectionId = $this->standardSectionIdForCustomCategory($category);
+
+        if ($targetSectionId !== null) {
+            foreach ($sections as $index => $section) {
+                if ((string) ($section['id'] ?? '') === $targetSectionId) {
+                    return (int) $index;
+                }
+            }
+        }
+
+        $categoryKey = $this->normalizedFormSectionName($category);
+
+        foreach ($sections as $index => $section) {
+            if ($this->normalizedFormSectionName((string) ($section['title'] ?? '')) === $categoryKey) {
+                return (int) $index;
+            }
+        }
+
+        return null;
+    }
+
+    protected function standardSectionIdForCustomCategory(string $category): ?string
+    {
+        return match (Str::slug($category)) {
+            'data-pendidikan',
+            'form-data-pendidikan',
+            'formulir-data-pendidikan' => 'form-data-pendidikan',
+            'data-diri-calon-siswa',
+            'data-diri-siswa',
+            'form-data-diri-calon-siswa',
+            'formulir-data-diri-calon-siswa',
+            'formulir-data-diri-siswa' => 'form-data-diri',
+            'data-kesehatan',
+            'form-data-kesehatan',
+            'formulir-data-kesehatan' => 'form-kesehatan',
+            'data-orang-tua',
+            'form-data-orang-tua',
+            'formulir-data-orang-tua' => 'form-orang-tua',
+            'dokumen',
+            'form-dokumen',
+            'formulir-dokumen' => 'form-dokumen',
+            default => null,
+        };
+    }
+
+    protected function normalizedFormSectionName(string $value): string
+    {
+        return Str::slug($value);
     }
 
     /**

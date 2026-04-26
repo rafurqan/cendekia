@@ -66,6 +66,14 @@ class Classroom extends Model
         return $this->hasMany(Student::class);
     }
 
+    /**
+     * @return HasMany<AcademicSchedule, $this>
+     */
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(AcademicSchedule::class);
+    }
+
     #[Scope]
     protected function active(Builder $query): void
     {

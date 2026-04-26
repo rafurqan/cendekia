@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             StaffDummySeeder::class,
             TeacherDummySeeder::class,
             StudentDummySeeder::class,
+            AcademicModuleSeeder::class,
             AdministrationModuleSeeder::class,
         ]);
     }

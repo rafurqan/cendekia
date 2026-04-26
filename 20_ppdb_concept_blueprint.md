@@ -2,7 +2,7 @@
 
 > **Fungsi:** Dokumen kerja konsep PPDB sebelum implementasi final
 > **Status:** Draft aktif
-> **Last Updated:** 2026-04-23
+> **Last Updated:** 2026-04-26
 
 ---
 
@@ -167,22 +167,23 @@ Tab `Beranda` berisi `alur pendaftaran` yang tampil di website PPDB per instansi
 
 Setiap item alur pendaftaran memiliki elemen berikut:
 
-- nomor atau urutan otomatis
+- nomor atau urutan yang bisa diatur
 - nama tahapan
 - deskripsi
 - ilustrasi
-- status tampilkan
+- status aktif/nonaktif
 
 Aturan `Beranda` yang sudah dikunci:
 
 - ilustrasi bisa berupa `upload gambar`, atau
 - ilustrasi bisa berupa `URL lottie`
-- status tampilkan harus memakai `switch button`, bukan checkbox biasa
+- status aktif/nonaktif harus memakai `switch button`, bukan checkbox biasa
 - item bisa `tambah`
 - item bisa `edit`
 - item bisa `hapus`
-- pengurutan cukup `otomatis`
-- bila ingin mengubah urutan secara signifikan di tengah, pendekatan yang diterima saat ini adalah hapus lalu buat ulang sesuai urutan baru
+- urutan tahapan bisa diatur dari form item
+- tahapan aktif pada Beranda menjadi sumber timeline publik dan opsi status pendaftar di `Data Pendaftar`
+- tahapan nonaktif tetap tersimpan tetapi tidak tampil di timeline publik dan tidak menjadi opsi status admin
 
 Struktur tampilan admin yang diharapkan:
 
@@ -328,7 +329,7 @@ Konfigurasi yang saat ini sudah terlihat dari baseline dan aman dipertahankan du
 Section yang saat ini sudah ada dan boleh dipakai dulu sebagai baseline dokumentasi:
 
 - `Formulir Data Pendidikan`
-- `Formulir Data Diri Calon Siswa`
+- `Data Diri Calon Siswa`
 - `Formulir Data Kesehatan`
 - `Formulir Data Orang Tua`
 - `Formulir Data Dokumen/File`
@@ -428,9 +429,12 @@ Dengan kata lain, `Persyaratan` diarahkan ke model `konten kustom berbasis blok`
 Rule konsep yang dikunci saat ini:
 
 - konten `Persyaratan` harus bisa memuat kombinasi teks dan gambar
+- blok teks memakai rich text editor ringan, bukan textarea polos
+- rich text yang diizinkan hanya format konten dasar seperti paragraf, heading, list, link aman, blockquote, dan tabel sederhana
 - urutan konten harus bisa disusun sesuai kebutuhan isi
 - tujuan utamanya adalah agar informasi syarat pendaftaran lebih fleksibel dan tidak terkunci dalam satu gambar poster
 - pendekatan `deskripsi terpisah + poster terpisah` tidak lagi menjadi arah utama
+- konten HTML wajib disanitasi sebelum disimpan dan sebelum ditampilkan pada website publik
 
 Implikasi konsep:
 
@@ -440,8 +444,9 @@ Implikasi konsep:
 
 Status saat ini:
 
-- bentuk editor final belum dikunci, apakah rich text penuh atau block builder sederhana
-- tetapi arah kontennya sudah jelas, yaitu `satu form fleksibel` untuk menyusun teks dan gambar secara berurutan
+- implementasi aktif memakai block builder sederhana dengan blok `teks rich text` dan `gambar`
+- tag/atribut berisiko seperti `script`, `style`, `iframe`, `onclick`, dan link `javascript:` dibuang oleh sanitizer
+- arah kontennya tetap `satu form fleksibel` untuk menyusun teks dan gambar secara berurutan
 
 ### H. Informasi
 
@@ -464,8 +469,10 @@ Rule konsep yang dikunci saat ini:
 
 - `Informasi` memakai pendekatan konten fleksibel berbasis urutan blok
 - konten harus bisa memuat kombinasi teks dan gambar
+- blok teks memakai rich text editor ringan dengan batas HTML yang sama seperti `Persyaratan`
 - urutan isi harus bisa disusun sesuai kebutuhan instansi
 - pendekatan poster tunggal tidak lagi menjadi arah utama
+- konten HTML wajib disanitasi sebelum disimpan dan sebelum ditampilkan pada website publik
 
 Implikasi konsep:
 
@@ -478,6 +485,7 @@ Kesimpulan sementara:
 - `Informasi` dan `Persyaratan` sekarang punya arah konsep yang sama
 - keduanya menjadi area konten fleksibel
 - beda keduanya nanti lebih pada isi dan tujuan komunikasinya, bukan bentuk editornya
+- implementasi aktif sudah memakai editor rich text ringan untuk blok teks dan render publik yang distyling lewat `.ppdb-rich-content`
 
 ### I. Daftar Ulang
 
@@ -511,6 +519,9 @@ Kesimpulan sementara:
 - `Daftar Ulang` adalah daftar komponen tagihan
 - komponennya berasal dari master `Jurusan` dan `Jenis Tagihan`
 - field bebas yang tersisa saat ini hanya nominal dan catatan
+- implementasi aktif saat ini menampilkan ringkasan operasional daftar ulang di status publik dan detail admin pendaftar
+- ringkasan daftar ulang membaca komponen biaya dari konfigurasi ini dan kelengkapan data wajib dari snapshot form pendaftaran
+- pembayaran daftar ulang belum menjadi ledger/payment gateway terpisah; ledger aktif tetap fokus pada biaya pendaftaran PPDB
 
 ### J. Status Kustom
 
@@ -537,9 +548,9 @@ Rule konsep yang saat ini aman dipakai:
 
 Status konsep saat ini:
 
-- kegunaan final `Status Kustom` belum dikunci
-- belum diputuskan nanti status ini dipakai tepatnya untuk area mana
-- untuk sementara, yang dianggap pasti baru perilaku pengelolaannya, bukan tujuan operasional akhirnya
+- kegunaan final `Status Kustom` belum dikunci sebagai workflow PPDB aktif
+- alur pendaftaran dan opsi status pendaftar saat ini memakai `Beranda > Alur Pendaftaran`
+- untuk sementara, yang dianggap pasti dari `Status Kustom` baru perilaku pengelolaannya, bukan tujuan operasional akhirnya
 
 Kemungkinan arah pemakaian di masa berikutnya masih terbuka, misalnya:
 
@@ -588,7 +599,7 @@ Rule konsep yang dikunci saat ini:
 - perbedaan form antar instansi bergantung pada setting instansi tersebut
 - `Data Pendaftar` hanya menampilkan hasil submit dari form sesuai instansi terkait
 
-> Update implementasi 2026-04-26: form pendaftaran publik fase awal sekarang berjalan sebagai wizard per section. Langkah pertama memilih pengisi form, lalu mode `Orang tua atau wali` mengisi data pengisi sebelum lanjut ke data calon siswa. Dropdown wilayah pengisi memakai open API wilayah Indonesia di browser dan tetap memiliki fallback alamat wajib bila API tidak tersedia.
+> Update implementasi 2026-04-26: form pendaftaran publik fase awal sekarang berjalan sebagai wizard per section. Langkah pertama memilih pengisi form, lalu mode `Orang tua atau wali` mengisi data pengisi sebelum lanjut ke data calon siswa. Field inti bawaan sistem dan field standar `form-data-diri` digabung sebagai satu step publik `Data Diri Calon Siswa`, termasuk field kustom yang kategorinya cocok. Dropdown wilayah pengisi memakai open API wilayah Indonesia di browser dan tetap memiliki fallback alamat wajib bila API tidak tersedia. Form publik juga memiliki step `Pembayaran` untuk memilih metode awal sebelum submit. Pendaftar dapat mengecek posisi alur melalui halaman status publik berbasis nomor pendaftaran.
 
 Implikasi konsep:
 
@@ -607,18 +618,85 @@ Kesimpulan sementara:
 
 Modul `Pembayaran PPDB` diperlakukan sebagai area operasional tagihan pendaftar, bukan tempat mengatur nominal biaya.
 
-> Update implementasi 2026-04-26: fase awal `Pembayaran PPDB` sudah aktif sebagai ledger pembayaran manual. Nominal tetap berasal dari snapshot `Jadwal`, pembayaran dicatat per transaksi pada `ppdb_registration_payments`, void tidak menghapus histori, dan setiap pembayaran/void tersinkron ke jurnal Finance.
+> Update implementasi 2026-04-26: fase awal `Pembayaran PPDB` sudah aktif sebagai ledger pembayaran manual. Nominal dan komposisi biaya berasal dari snapshot `Jadwal`, pembayaran dicatat per transaksi pada `ppdb_registration_payments`, void tidak menghapus histori, dan setiap pembayaran/void tersinkron ke jurnal Finance. Submit publik juga membentuk nomor invoice, token akses invoice, dan metode pembayaran pilihan pendaftar.
 
 Keputusan arah yang dipakai saat ini:
 
 - fase awal pembayaran hanya menangani `biaya pendaftaran`
 - sumber nominal biaya pendaftaran berasal dari `Jadwal`
-- `Daftar Ulang` tetap menjadi konfigurasi tagihan, tetapi belum diaktifkan sebagai workflow pembayaran utama pada fase awal
+- `Daftar Ulang` tetap menjadi konfigurasi tagihan lanjutan dan ringkasan operasional, tetapi belum diaktifkan sebagai workflow pembayaran utama pada fase awal
 
 Maknanya:
 
 - `Pengaturan Web` tetap menjadi source of truth konfigurasi biaya
 - `Pembayaran PPDB` hanya membaca dan memproses tagihan yang sudah terbentuk dari konfigurasi tersebut
+- `Data Pendaftar` menampilkan nomor pendaftaran, status bayar, total/sisa tagihan, dan komposisi biaya sebagai data baca sebelum panitia mencatat pembayaran
+- status publik pendaftar menampilkan ringkasan daftar ulang ketika pengaturan memuat tahap atau komponen daftar ulang, tanpa membuka akses token invoice
+- `payment_snapshot.components` menjadi struktur awal line item biaya untuk kebutuhan tampilan admin dan integrasi kanal pembayaran berikutnya
+- halaman invoice publik menjadi tempat pendaftar melihat invoice, nomor pendaftaran, komposisi tagihan, total/minimum pembayaran, dan metode pembayaran yang dipilih
+- pendaftar boleh mengganti metode pembayaran dari halaman invoice selama belum ada pembayaran tercatat
+- halaman status publik menjadi tempat pendaftar memantau alur pendaftaran dengan nomor pendaftaran
+
+#### Metode Pembayaran Publik
+
+Untuk fase awal, metode pembayaran yang tampil ke pendaftar dibatasi pada kanal yang sudah siap dipakai:
+
+- `Tunai`
+- `QRIS`
+
+Opsi berikut disiapkan untuk admin dan perluasan integrasi berikutnya, tetapi belum ditampilkan sebagai pilihan publik fase awal:
+
+- `Transfer Bank`
+- `Virtual Account`
+
+Catatan:
+
+- pilihan pendaftar disimpan sebagai `preferred_payment_method`
+- saat panitia mencatat pembayaran manual, metode pilihan pendaftar dipakai sebagai default agar input admin lebih konsisten
+- penambahan payment gateway nanti sebaiknya menambah provider/channel tanpa menghapus histori invoice dan ledger yang sudah ada
+
+#### Invoice Publik
+
+Setelah pendaftaran dikirim, sistem membuat:
+
+- `registration_number`
+- `invoice_number`
+- `invoice_access_token`
+- `preferred_payment_method`
+
+Aturan invoice publik:
+
+- pendaftar diarahkan ke halaman invoice setelah submit berhasil
+- halaman invoice wajib memakai token akses `key`
+- invoice tanpa token, token kosong, token salah, atau instansi tidak cocok harus mengembalikan 404
+- nomor invoice tidak boleh menjadi satu-satunya kunci akses publik
+- token akses invoice dipakai sebagai pengaman fase awal sampai ada akun pendaftar atau portal pembayaran yang lebih lengkap
+- metode pembayaran hanya bisa diganti selama belum ada pembayaran tercatat dan status belum `Lunas`/`Gratis`
+
+#### Cek Status Publik
+
+Halaman status publik membaca data berdasarkan nomor pendaftaran.
+
+Data yang ditampilkan:
+
+- nomor pendaftaran
+- nomor invoice
+- status pembayaran
+- ringkasan tagihan
+- tahap pendaftaran saat ini
+- timeline dari tahapan aktif `Pengaturan Web > Beranda > Alur Pendaftaran`
+
+Aturan keamanan:
+
+- halaman status publik boleh memakai nomor pendaftaran sebagai input
+- halaman status publik tidak boleh mengekspos `invoice_access_token`
+- link invoice bertoken tetap menjadi jalur untuk detail invoice dan perubahan metode pembayaran
+
+Tahap pendaftaran:
+
+- opsi status admin diambil dari tahapan aktif `Beranda`
+- tahapan seperti `Ujian Tulis`, `Wawancara`, `Pengumuman`, atau tahap lain dibuat di Beranda, diurutkan dari sana, lalu tampil di status publik
+- status akhir sistem seperti `Diterima`, `Ditolak`, dan `Mundur` tetap tersedia untuk keputusan akhir dan konversi siswa
 
 Catatan keamanan implementasi 2026-04-26:
 
@@ -627,6 +705,9 @@ Catatan keamanan implementasi 2026-04-26:
 - form publik memakai honeypot sederhana untuk mengurangi spam bot
 - upload dokumen publik dibatasi ke ekstensi aman `pdf`, `jpg`, `jpeg`, `png`, dan `webp`
 - mutasi pendaftar/pembayaran/konversi dicatat di audit log
+- akses invoice publik memakai token acak dan scoped ke instansi
+- halaman status publik tidak mengekspos token invoice
+- perubahan metode pembayaran publik dicatat di audit log
 
 #### Arah Fase Implementasi
 
@@ -705,12 +786,16 @@ Status ini sengaja tidak terlalu banyak supaya mudah dipakai pada fase awal.
 Flow operasional yang paling aman untuk fase awal:
 
 1. pendaftar submit form PPDB
-2. sistem membentuk record pendaftar
-3. jika jadwal terkait memiliki biaya pendaftaran, sistem membentuk tagihan pendaftaran
-4. admin melihat tagihan di modul `Pembayaran PPDB`
-5. admin mencatat pembayaran manual per transaksi
-6. sistem menghitung ulang total dibayar, sisa tagihan, dan status pembayaran dari ledger aktif
-7. jika ada salah input, admin melakukan void dengan alasan sehingga histori tetap terbaca
+2. pendaftar memilih metode pembayaran awal pada step `Pembayaran`
+3. sistem membentuk record pendaftar, nomor pendaftaran, nomor invoice, token invoice, dan snapshot tagihan
+4. pendaftar melihat invoice publik melalui URL bertoken
+5. pendaftar dapat mengganti metode pembayaran selama belum ada pembayaran tercatat
+6. pendaftar dapat mengecek status pendaftaran dengan nomor pendaftaran
+7. admin melihat tagihan di modul `Pembayaran PPDB`
+8. admin mencatat pembayaran manual per transaksi
+9. sistem menghitung ulang total dibayar, sisa tagihan, dan status pembayaran dari ledger aktif
+10. admin memindahkan pendaftar ke tahap aktif dari Beranda, misalnya ujian atau wawancara
+11. jika ada salah input, admin melakukan void dengan alasan sehingga histori tetap terbaca
 
 Catatan:
 
@@ -723,7 +808,8 @@ Catatan:
 Walaupun `Daftar Ulang` sudah menyimpan komponen tagihan, saat ini pendekatan yang paling rapi adalah:
 
 - `Daftar Ulang` tetap diperlakukan sebagai konfigurasi biaya lanjutan
-- modul `Pembayaran PPDB` fase awal belum wajib memproses tagihan daftar ulang
+- halaman status publik dan detail `Data Pendaftar` menampilkan ringkasan biaya/data daftar ulang agar panitia dan pendaftar tahu komposisinya
+- modul `Pembayaran PPDB` fase awal belum wajib memproses tagihan daftar ulang sebagai ledger terpisah
 - aktivasi pembayaran daftar ulang menunggu kejelasan flow:
   - pendaftar diterima
   - kapan daftar ulang dibuka
@@ -732,7 +818,7 @@ Walaupun `Daftar Ulang` sudah menyimpan komponen tagihan, saat ini pendekatan ya
 Kesimpulan sementara:
 
 - `Pembayaran PPDB` fase awal fokus ke `biaya pendaftaran`
-- `Daftar Ulang` belum dimasukkan ke workflow pembayaran aktif
+- `Daftar Ulang` sudah masuk sebagai ringkasan operasional, tetapi belum dimasukkan ke workflow pembayaran aktif
 - pendekatan ini paling aman karena sumber datanya sudah jelas dan tidak menggantung pada flow lanjutan yang belum final
 
 ---
@@ -759,7 +845,7 @@ Dokumen ini belum mengunci bentuk tabel final untuk master-master tersebut.
 
 ## Posisi Implementasi yang Sudah Ada di Code
 
-Per `2026-04-23`, area `Pengaturan Web` PPDB yang ada di code sudah diselaraskan ke keputusan konsep pada dokumen ini untuk:
+Per `2026-04-26`, area `Pengaturan Web` PPDB yang ada di code sudah diselaraskan ke keputusan konsep pada dokumen ini untuk:
 
 - submenu admin PPDB
 - halaman `Pengaturan Web`
@@ -768,6 +854,7 @@ Per `2026-04-23`, area `Pengaturan Web` PPDB yang ada di code sudah diselaraskan
 - analytics kunjungan landing page
 - form pendaftaran publik per instansi
 - wizard form pendaftaran publik dengan mode pengisi calon siswa/orang tua
+- blok rich text tersanitasi pada tab `Persyaratan` dan `Informasi`
 - halaman admin `Data Pendaftar`
 
 Catatan:

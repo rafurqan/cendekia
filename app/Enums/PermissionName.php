@@ -42,6 +42,8 @@ enum PermissionName: string
     case AdministrationGuestBooksManage = 'administration.guest-books.manage';
     case FinanceView = 'finance.view';
     case FinanceManage = 'finance.manage';
+    case AcademicView = 'academic.view';
+    case AcademicManage = 'academic.manage';
 
     /**
      * Get all permission values for seeding and validation.

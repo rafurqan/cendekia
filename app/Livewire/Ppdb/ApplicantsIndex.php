@@ -65,6 +65,17 @@ class ApplicantsIndex extends Component
 
     public function render(): View
     {
+        $registrationService = app(PpdbRegistrationService::class);
+        $selectedRegistration = $this->selectedRegistration();
+        $workflowStatusOptions = $registrationService->workflowStatusOptions($selectedRegistration?->setting);
+
+        if ($selectedRegistration && ! array_key_exists($selectedRegistration->status, $workflowStatusOptions)) {
+            $workflowStatusOptions = [
+                $selectedRegistration->status => $registrationService->statusLabel($selectedRegistration->status, $selectedRegistration->setting).' (status lama)',
+                ...$workflowStatusOptions,
+            ];
+        }
+
         $registrationResult = app(PpdbRegistrationRepository::class)->paginateForManagement(
             search: $this->search,
             institutionId: $this->institutionFilter,
@@ -78,17 +89,20 @@ class ApplicantsIndex extends Component
             'registrationResult' => $registrationResult,
             'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
-            'selectedRegistration' => $this->selectedRegistration(),
+            'selectedRegistration' => $selectedRegistration,
+            'reRegistrationSummary' => $selectedRegistration ? $registrationService->reRegistrationSummary($selectedRegistration) : null,
             'perPageOptions' => $this->perPageOptions(),
-            'statusOptions' => app(PpdbRegistrationService::class)->statusOptions(),
-            'paymentStatusOptions' => app(PpdbRegistrationService::class)->paymentStatusOptions(),
+            'statusOptions' => $registrationService->managementStatusOptions(),
+            'workflowStatusOptions' => $workflowStatusOptions,
+            'paymentStatusOptions' => $registrationService->paymentStatusOptions(),
+            'paymentMethodOptions' => $registrationService->paymentMethodOptions(),
             'stats' => [
                 'total' => PpdbRegistration::query()->count(),
                 'today' => PpdbRegistration::query()->whereDate('submitted_at', today())->count(),
                 'institutions' => PpdbRegistration::query()->distinct('institution_id')->count('institution_id'),
-                'needs_review' => PpdbRegistration::query()->whereIn('status', ['new', 'needs_revision'])->count(),
+                'needs_review' => PpdbRegistration::query()->whereNotIn('status', array_keys($registrationService->terminalStatusOptions()))->count(),
             ],
-            'registrationService' => app(PpdbRegistrationService::class),
+            'registrationService' => $registrationService,
         ]);
     }
 
@@ -123,19 +137,23 @@ class ApplicantsIndex extends Component
     {
         Gate::authorize(PermissionName::PpdbUpdate->value);
 
-        $validated = $this->validate([
-            'status' => ['required', 'string', Rule::in(array_keys(app(PpdbRegistrationService::class)->statusOptions()))],
-            'internalNotes' => ['nullable', 'string', 'max:2000'],
-        ], attributes: [
-            'status' => 'status pendaftaran',
-            'internalNotes' => 'catatan internal',
-        ]);
-
         $registration = $this->selectedRegistration();
 
         if (! $registration) {
             return;
         }
+
+        $registrationService = app(PpdbRegistrationService::class);
+        $workflowStatusOptions = $registrationService->workflowStatusOptions($registration->setting);
+        $workflowStatusOptions[$registration->status] ??= $registrationService->statusLabel($registration->status, $registration->setting);
+
+        $validated = $this->validate([
+            'status' => ['required', 'string', Rule::in(array_keys($workflowStatusOptions))],
+            'internalNotes' => ['nullable', 'string', 'max:2000'],
+        ], attributes: [
+            'status' => 'status pendaftaran',
+            'internalNotes' => 'catatan internal',
+        ]);
 
         $registration->forceFill([
             'status' => $validated['status'],
@@ -303,7 +321,7 @@ class ApplicantsIndex extends Component
 
         $this->paymentForm = [
             'amount' => (string) $remainingAmount,
-            'payment_method' => '',
+            'payment_method' => $registration?->preferred_payment_method ?: 'Tunai',
             'paid_at' => now()->format('Y-m-d'),
             'notes' => '',
         ];

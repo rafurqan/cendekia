@@ -4,18 +4,22 @@ namespace App\Support;
 
 use App\Enums\PermissionName;
 use App\Models\User;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 class AdminNavigation
 {
     /**
      * @return array<int, array<string, mixed>>
      */
-    public static function modules(?User $user = null, ?string $currentRoute = null): array
+    public static function modules(?User $user = null, ?string $currentRoute = null, ?array $currentQuery = null): array
     {
+        $currentQuery ??= request()->query();
+
         return collect(self::baseModules())
-            ->map(function (array $module) use ($user, $currentRoute): array {
+            ->map(function (array $module) use ($user, $currentRoute, $currentQuery): array {
                 $features = collect($module['features'])
-                    ->map(function (array $feature) use ($user): array {
+                    ->map(function (array $feature) use ($user, $currentRoute, $currentQuery): array {
                         $children = collect($feature['children'] ?? [])
                             ->filter(function (array $child) use ($user): bool {
                                 if (! ($child['built'] ?? false)) {
@@ -26,12 +30,21 @@ class AdminNavigation
 
                                 return $permission === null || ($user?->can($permission) ?? false);
                             })
+                            ->map(fn (array $child): array => [
+                                ...$child,
+                                'is_current' => self::itemMatchesRoute($child, $currentRoute, $currentQuery),
+                            ])
                             ->values()
                             ->all();
 
-                        return [
+                        $feature = [
                             ...$feature,
                             'children' => $children,
+                        ];
+
+                        return [
+                            ...$feature,
+                            'is_current' => self::featureMatchesRoute($feature, $currentRoute, $currentQuery),
                         ];
                     })
                     ->filter(function (array $feature) use ($user): bool {
@@ -55,7 +68,7 @@ class AdminNavigation
                 return [
                     ...$module,
                     'features' => $features,
-                    'is_current' => self::moduleMatchesRoute($features, $currentRoute),
+                    'is_current' => self::moduleMatchesRoute($features, $currentRoute, $currentQuery),
                 ];
             })
             ->filter(fn (array $module): bool => count($module['features']) > 0)
@@ -114,12 +127,14 @@ class AdminNavigation
                             [
                                 'label' => 'Data Pendaftar',
                                 'route' => 'ppdb.applicants.index',
+                                'active_routes' => ['ppdb.applicants.*'],
                                 'permission' => PermissionName::PpdbView->value,
                                 'built' => true,
                             ],
                             [
                                 'label' => 'Pembayaran PPDB',
                                 'route' => 'ppdb.payments.index',
+                                'active_routes' => ['ppdb.payments.*'],
                                 'permission' => PermissionName::PpdbView->value,
                                 'built' => true,
                             ],
@@ -128,18 +143,21 @@ class AdminNavigation
                     [
                         'label' => 'Siswa',
                         'route' => 'students.index',
+                        'active_routes' => ['students.*'],
                         'permission' => PermissionName::StudentsView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Guru',
                         'route' => 'teachers.index',
+                        'active_routes' => ['teachers.*'],
                         'permission' => PermissionName::TeachersView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Staf',
                         'route' => 'staff.index',
+                        'active_routes' => ['staff.*'],
                         'permission' => PermissionName::StaffView->value,
                         'built' => true,
                     ],
@@ -152,11 +170,94 @@ class AdminNavigation
                 'icon' => 'academic',
                 'summary' => 'Kelas, mapel, jadwal, presensi, nilai.',
                 'features' => [
-                    ['label' => 'Kelas', 'route' => null, 'built' => false],
-                    ['label' => 'Mata Pelajaran', 'route' => null, 'built' => false],
-                    ['label' => 'Jadwal', 'route' => null, 'built' => false],
-                    ['label' => 'Presensi', 'route' => null, 'built' => false],
-                    ['label' => 'Nilai', 'route' => null, 'built' => false],
+                    [
+                        'label' => 'Ringkasan',
+                        'route' => 'academic.index',
+                        'inactive_when_query_keys' => ['section'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Kelas',
+                        'route' => 'academic.classes.index',
+                        'active_routes' => ['academic.classes.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Mata Pelajaran',
+                        'route' => 'academic.subjects.index',
+                        'active_routes' => ['academic.subjects.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Jadwal',
+                        'route' => 'academic.schedules.index',
+                        'active_routes' => ['academic.schedules.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Presensi',
+                        'route' => 'academic.attendances.index',
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                        'children' => [
+                            [
+                                'label' => 'Rekap Siswa',
+                                'route' => 'academic.attendances.students',
+                                'permission' => PermissionName::AcademicView->value,
+                                'built' => true,
+                            ],
+                            [
+                                'label' => 'Rekap Guru & Staf',
+                                'route' => 'academic.attendances.staff',
+                                'permission' => PermissionName::AcademicView->value,
+                                'built' => true,
+                            ],
+                            [
+                                'label' => 'Rekap Guru Mapel',
+                                'route' => 'academic.attendances.subjects',
+                                'permission' => PermissionName::AcademicView->value,
+                                'built' => true,
+                            ],
+                            [
+                                'label' => 'Input Presensi',
+                                'route' => 'academic.attendances.entry',
+                                'permission' => PermissionName::AcademicManage->value,
+                                'built' => true,
+                            ],
+                        ],
+                    ],
+                    [
+                        'label' => 'Presensi Kegiatan',
+                        'route' => 'academic.activity-attendances.index',
+                        'active_routes' => ['academic.activity-attendances.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Tugas',
+                        'route' => 'academic.assignments.index',
+                        'active_routes' => ['academic.assignments.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Kalender Akademik',
+                        'route' => 'academic.calendar.index',
+                        'active_routes' => ['academic.calendar.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Rapor Siswa',
+                        'route' => 'academic.report-cards.index',
+                        'active_routes' => ['academic.report-cards.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
                 ],
             ],
             [
@@ -174,6 +275,7 @@ class AdminNavigation
                     [
                         'label' => 'Transaksi',
                         'route' => 'finance.transactions.index',
+                        'active_routes' => ['finance.transactions.*'],
                         'permission' => PermissionName::FinanceView->value,
                         'built' => true,
                     ],
@@ -223,6 +325,10 @@ class AdminNavigation
                             [
                                 'label' => 'Buat/Import Tagihan',
                                 'route' => 'administration.invoices.create',
+                                'active_routes' => [
+                                    'administration.invoices.create',
+                                    'administration.invoices.template',
+                                ],
                                 'permission' => PermissionName::AdministrationInvoicesManage->value,
                                 'built' => true,
                             ],
@@ -249,30 +355,35 @@ class AdminNavigation
                     [
                         'label' => 'Inventaris',
                         'route' => 'administration.inventory.index',
+                        'active_routes' => ['administration.inventory.*'],
                         'permission' => PermissionName::AdministrationInventoryView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Pengumuman',
                         'route' => 'administration.announcements.index',
+                        'active_routes' => ['administration.announcements.*'],
                         'permission' => PermissionName::AdministrationAnnouncementsView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Donasi',
                         'route' => 'administration.donations.index',
+                        'active_routes' => ['administration.donations.*'],
                         'permission' => PermissionName::AdministrationDonationsView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Whatsapp',
                         'route' => 'administration.whatsapp.index',
+                        'active_routes' => ['administration.whatsapp.*'],
                         'permission' => PermissionName::AdministrationWhatsappView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Buku Tamu',
                         'route' => 'administration.guest-books.index',
+                        'active_routes' => ['administration.guest-books.*'],
                         'permission' => PermissionName::AdministrationGuestBooksView->value,
                         'built' => true,
                     ],
@@ -287,24 +398,28 @@ class AdminNavigation
                     [
                         'label' => 'Pengguna',
                         'route' => 'users.index',
+                        'active_routes' => ['users.*'],
                         'permission' => PermissionName::UsersView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Role',
                         'route' => 'roles.index',
+                        'active_routes' => ['roles.*'],
                         'permission' => PermissionName::RolesView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Permission',
                         'route' => 'permissions.index',
+                        'active_routes' => ['permissions.*'],
                         'permission' => PermissionName::PermissionsView->value,
                         'built' => true,
                     ],
                     [
                         'label' => 'Audit Log',
                         'route' => 'audit-logs.index',
+                        'active_routes' => ['audit-logs.*'],
                         'permission' => PermissionName::AuditLogsView->value,
                         'built' => true,
                     ],
@@ -316,43 +431,102 @@ class AdminNavigation
     /**
      * @param  array<int, array<string, mixed>>  $features
      */
-    protected static function moduleMatchesRoute(array $features, ?string $currentRoute): bool
+    protected static function moduleMatchesRoute(array $features, ?string $currentRoute, array $currentQuery = []): bool
     {
         if (! $currentRoute) {
             return false;
         }
 
         return collect($features)
-            ->flatMap(fn (array $feature): array => self::featureRoutes($feature))
-            ->filter()
-            ->contains(fn (string $featureRoute): bool => self::routeMatchesFeature($featureRoute, $currentRoute));
+            ->contains(fn (array $feature): bool => self::featureMatchesRoute($feature, $currentRoute, $currentQuery));
+    }
+
+    public static function itemMatchesRoute(array $item, ?string $currentRoute, array $currentQuery = []): bool
+    {
+        if (! $currentRoute) {
+            return false;
+        }
+
+        return collect(self::itemActiveRoutes($item))
+            ->contains(fn (string $routePattern): bool => Str::is($routePattern, $currentRoute) && self::itemQueryMatches($item, $currentQuery));
+    }
+
+    protected static function featureMatchesRoute(array $feature, ?string $currentRoute, array $currentQuery = []): bool
+    {
+        if (self::itemMatchesRoute($feature, $currentRoute, $currentQuery)) {
+            return true;
+        }
+
+        return collect($feature['children'] ?? [])
+            ->contains(fn (array $child): bool => self::itemMatchesRoute($child, $currentRoute, $currentQuery));
+    }
+
+    public static function itemUrl(array $item): ?string
+    {
+        $routeName = $item['route'] ?? null;
+
+        if (! $routeName) {
+            return null;
+        }
+
+        $url = route($routeName, self::itemRouteParameters($item));
+        $fragment = $item['fragment'] ?? null;
+
+        if ($fragment) {
+            $url .= '#'.ltrim((string) $fragment, '#');
+        }
+
+        return $url;
     }
 
     /**
      * @return array<int, string>
      */
-    protected static function featureRoutes(array $feature): array
+    protected static function itemActiveRoutes(array $item): array
     {
-        return collect([$feature['route'] ?? null])
-            ->merge(
-                collect($feature['children'] ?? [])
-                    ->pluck('route'),
-            )
+        $routes = array_key_exists('active_routes', $item)
+            ? Arr::wrap($item['active_routes'])
+            : Arr::wrap($item['route'] ?? null);
+
+        return collect($routes)
             ->filter()
             ->values()
             ->all();
     }
 
-    protected static function routeMatchesFeature(string $featureRoute, string $currentRoute): bool
+    /**
+     * @return array<string, mixed>
+     */
+    protected static function itemRouteParameters(array $item): array
     {
-        if ($featureRoute === $currentRoute) {
+        return [
+            ...Arr::wrap($item['parameters'] ?? []),
+            ...Arr::wrap($item['query'] ?? []),
+        ];
+    }
+
+    protected static function itemQueryMatches(array $item, array $currentQuery): bool
+    {
+        foreach (Arr::wrap($item['inactive_when_query_keys'] ?? []) as $key) {
+            $value = $currentQuery[$key] ?? null;
+
+            if ($value !== null && $value !== '') {
+                return false;
+            }
+        }
+
+        $expectedQuery = Arr::wrap($item['query'] ?? []);
+
+        if ($expectedQuery === []) {
             return true;
         }
 
-        if (! str($featureRoute)->contains('.')) {
-            return false;
+        foreach ($expectedQuery as $key => $value) {
+            if (($currentQuery[$key] ?? null) !== $value) {
+                return false;
+            }
         }
 
-        return str($currentRoute)->startsWith(str($featureRoute)->beforeLast('.')->append('.'));
+        return true;
     }
 }

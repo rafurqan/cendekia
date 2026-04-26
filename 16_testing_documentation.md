@@ -98,18 +98,20 @@ Dokumen ini menjelaskan bagaimana tahap awal setup diuji, apa yang sudah tervali
   - search dan filter
 - PPDB web settings sekarang punya test:
   - akses halaman admin `Pengaturan Web`
+  - overlay loading viewport global mencakup aksi simpan/hapus utama di semua section `Pengaturan Web`
   - auto-create default settings per instansi
   - simpan profil PPDB per instansi
-  - simpan alur pendaftaran `Beranda` dengan ilustrasi dan switch tampilkan
+  - simpan alur pendaftaran `Beranda` dengan ilustrasi, urutan, dan status aktif/nonaktif
   - simpan `Jadwal` dengan kuota global/per jalur, biaya global/per jurusan, dan jenis tagihan
   - simpan `Status Kustom` dengan sisip urutan
   - simpan `Formulir Kustom`, termasuk field tipe `Pilihan`
   - simpan master `Program Khusus` dan `Daftar Ulang`
-  - simpan konten fleksibel `Persyaratan` dan `Informasi`
+  - simpan konten fleksibel `Persyaratan` dan `Informasi`, termasuk rich text yang disanitasi sebelum tersimpan dan dirender publik
   - render halaman preview publik + tracking kunjungan
 - PPDB registration sekarang punya test:
   - render form publik berdasarkan setting instansi
   - render wizard langkah pendaftaran publik beserta pilihan pengisi form
+  - render section `Pembayaran` dengan metode publik `Tunai` dan `QRIS`
   - submit mode orang tua/wali setelah mengisi data pengisi lebih dulu
   - render dropdown wilayah provinsi sampai kelurahan/desa untuk data pengisi wali
   - render field master seperti kewarganegaraan, agama, pendidikan orang tua, dan pekerjaan orang tua sebagai dropdown
@@ -120,12 +122,37 @@ Dokumen ini menjelaskan bagaimana tahap awal setup diuji, apa yang sudah tervali
   - upload file publik menolak ekstensi tidak aman
   - rate limiter membatasi submit form publik per instansi dan IP
   - tampilkan hasil submit di halaman admin `Data Pendaftar`
+  - submit pendaftaran publik menghasilkan nomor invoice, token akses invoice, dan metode pembayaran pilihan
+  - redirect submit publik menuju halaman invoice pendaftar
+  - halaman invoice publik wajib memakai token akses `key`
+  - halaman invoice publik menampilkan nomor pendaftaran, nomor invoice, komposisi tagihan, total tagihan, minimum bayar, dan metode pembayaran
+  - pendaftar dapat mengganti metode pembayaran dari halaman invoice selama belum ada pembayaran tercatat
+  - perubahan metode pembayaran ditolak setelah pembayaran tercatat
+  - halaman cek status publik dapat membaca nomor pendaftaran dan menampilkan timeline berdasarkan tahapan aktif `Beranda`
+  - tahapan aktif dari `Beranda` dapat dipilih admin sebagai status pendaftar
+  - tahapan nonaktif dari `Beranda` tidak tampil pada timeline publik dan tidak menjadi opsi status admin
+  - halaman cek status publik menampilkan invoice ringkas tanpa mengekspos token invoice
+  - ringkasan `Daftar Ulang` publik dan admin menampilkan komposisi biaya sesuai jurusan, total biaya, serta kelengkapan data wajib dari snapshot form
   - buka halaman admin `Pembayaran PPDB`
   - catat pembayaran PPDB dari halaman `Pembayaran PPDB`
   - catat pembayaran PPDB dari detail `Data Pendaftar`
   - void pembayaran PPDB dengan alasan
   - sinkronisasi jurnal Finance untuk pembayaran PPDB dan jurnal pembalik saat void
   - audit log untuk submit publik, update workflow, pembayaran, void, dan konversi siswa
+- Academic module sekarang punya test:
+  - akses halaman `Akademik > Ringkasan`
+  - akses halaman `Akademik > Kelas`
+  - akses halaman `Akademik > Mata Pelajaran`
+  - akses halaman `Akademik > Jadwal`
+  - akses halaman `Akademik > Presensi` untuk rekap siswa, guru/staf, guru mapel, dan input presensi
+  - akses halaman `Akademik > Presensi Kegiatan`
+  - akses halaman `Akademik > Tugas`
+  - akses halaman `Akademik > Kalender Akademik`
+  - akses halaman `Akademik > Rapor Siswa`
+  - ringkasan akademik menampilkan kelas, mata pelajaran, dan rekap guru mapel
+  - rekap presensi memisahkan tab siswa, guru & staf, dan guru mapel
+  - halaman OCR Akademik tersisa menampilkan data seeded khusus, bukan halaman gabungan
+  - route, breadcrumb, permission, dan baseline seeder akademik ikut tervalidasi
 
 ---
 
@@ -153,6 +180,8 @@ php artisan route:list --path=forgot-password
 php artisan route:list --name=ppdb
 php artisan route:list --name=ppdb.public.show
 php artisan route:list --name=ppdb.public.register
+php artisan route:list --name=ppdb.public.invoice
+php artisan route:list --name=ppdb.public.status
 php artisan list | grep rabbitmq
 php artisan tinker --execute="dump(config('cendekia.storage.media_disk'));"
 php artisan tinker --execute="dump(class_exists('League\\\\Flysystem\\\\AwsS3V3\\\\AwsS3V3Adapter'));"
@@ -226,15 +255,17 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - `php artisan route:list --name=ppdb` → route `ppdb.index`, `ppdb.web-settings`, `ppdb.applicants.index`, dan `ppdb.payments.index` terdaftar
 - `php artisan route:list --name=ppdb.public.show` → route preview publik PPDB terdaftar
 - `php artisan route:list --name=ppdb.public.register` → route GET/POST form pendaftaran publik PPDB per instansi terdaftar
+- `php artisan route:list --name=ppdb.public.invoice` → route GET invoice publik dan POST ubah metode pembayaran invoice terdaftar
+- `php artisan route:list --name=ppdb.public.status` → route cek status publik PPDB per nomor pendaftaran terdaftar
 - `php artisan route:list --path=api/v1/auth` → route `login`, `refresh`, `me`, dan `logout` terdaftar
 - `php artisan route:list --path=audit-logs` → route `audit-logs.index` terdaftar
 - `php artisan route:list --path=forgot-password` → route `password.request` terdaftar
 - `php artisan list | grep rabbitmq` → command consumer email RabbitMQ terdaftar
 - `npm run build` → lulus setelah perubahan shell admin
 - `php artisan test tests/Feature/RabbitMq/RabbitMqEmailMessageHandlerTest.php` → `2 passed`
-- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `13 passed`, `117 assertions`, termasuk wizard form publik, mode pengisi orang tua/wali, dropdown wilayah, master dropdown, money input, snapshot biaya dari setting, halaman Pembayaran PPDB, ledger pembayaran, void pembayaran, jurnal finance, dan konversi pendaftar menjadi siswa + kartu
-- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `6 passed`
-- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `14 passed`, `112 assertions`
+- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `19 passed`, `224 assertions`, termasuk wizard form publik, mode pengisi orang tua/wali, dropdown wilayah, master dropdown, money input, section pembayaran publik, nomor invoice, akses invoice berbasis token, ubah metode pembayaran sebelum bayar, cek status publik per nomor pendaftaran, ringkasan daftar ulang publik/admin, alur status dari Beranda, snapshot komposisi biaya dari setting, halaman Pembayaran PPDB, ledger pembayaran, void pembayaran, jurnal finance, dan konversi pendaftar menjadi siswa + kartu
+- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `8 passed`, `109 assertions`
+- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `27 passed`, `333 assertions`
 - `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `35 passed`, `234 assertions`
 - `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `37 passed`, `246 assertions`
 - `php artisan test tests/Feature/Auth/PasswordResetTest.php` → `4 passed`
@@ -249,12 +280,44 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - `rtk npm run build` → lulus setelah UI void pembayaran
 - `rtk php artisan migrate --force` → migration `2026_04_26_030000_create_ppdb_registration_payments_table` lulus di PostgreSQL development database
 - `rtk php artisan db:seed --class=FinanceFoundationSeeder --force` → akun default Finance diperbarui termasuk `PEND-PPDB-{INSTANSI}`
-- `rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php` → `27 passed`, `196 assertions`
+- `rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php` → `35 passed`, `374 assertions`
 - `rtk php artisan test tests/Feature/Security/SecurityHeadersTest.php` → `2 passed`, `13 assertions`
-- `rtk php artisan test` → `124 passed`, `676 assertions`
+- `rtk php artisan test` → `134 passed`, `863 assertions`
 - `rtk npm run build` → lulus setelah halaman Pembayaran PPDB Livewire
-- `rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `11 passed`, `82 assertions` setelah PPDB public security hardening
+- `rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `19 passed`, `224 assertions` setelah PPDB public security hardening, invoice publik, cek status publik, dan ringkasan daftar ulang
 - `rtk ./vendor/bin/pint --test` → lulus setelah PPDB public security hardening
+- `rtk php artisan route:list --name=ppdb.public.invoice` → route GET invoice publik dan POST ubah metode pembayaran invoice terdaftar
+- `rtk php artisan route:list --name=ppdb.public.status` → route cek status publik PPDB per nomor pendaftaran terdaftar
+- `rtk php artisan migrate --force` → migration `2026_04_26_040000_add_invoice_and_preferred_payment_to_ppdb_registrations_table` lulus di PostgreSQL development database
+- `rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `27 passed`, `333 assertions`
+- `rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php` → `35 passed`, `374 assertions`
+- `rtk npm run build` → lulus setelah invoice publik PPDB
+- `rtk ./vendor/bin/pint --test` → lulus setelah invoice publik PPDB
+- `rtk php artisan test` → `134 passed`, `863 assertions`
+- `rtk php artisan route:list --name=academic` → route `academic.index`, `academic.classes.index`, `academic.subjects.index`, `academic.schedules.index`, `academic.attendances.index`, `academic.attendances.students`, `academic.attendances.staff`, `academic.attendances.subjects`, dan `academic.attendances.entry` terdaftar
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php` → `7 passed`, `40 assertions`
+- `rtk php artisan test tests/Feature/Database/SeederBaselineTest.php tests/Unit/Support/AdminBreadcrumbsTest.php` → `5 passed`, `112 assertions`
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Security/SecurityHeadersTest.php` → `9 passed`, `53 assertions`
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php` → `42 passed`, `414 assertions`
+- `rtk npm run build` → lulus setelah halaman Jadwal dan Input Presensi Akademik
+- `rtk ./vendor/bin/pint --test` → lulus setelah halaman Jadwal dan Input Presensi Akademik
+- `rtk php artisan test` → `138 passed`, `885 assertions`
+- `rtk php artisan db:seed --class=RolesAndPermissionsSeeder` → permission akademik tersinkron ulang ke database lokal
+- `rtk php artisan tinker --execute="..."` → `academic.view` dan `academic.manage` ada di database; role `admin` memiliki keduanya
+- `rtk php artisan test tests/Unit/Support/AdminNavigationTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Feature/Academic/AcademicModuleTest.php` → `17 passed`, `97 assertions`
+- `rtk ./vendor/bin/pint --test app/Support/AdminNavigation.php tests/Feature/Support/AdminNavigationStateTest.php tests/Unit/Support/AdminNavigationTest.php` → lulus setelah perbaikan active state route Akademik
+- `rtk php artisan test` → `148 passed`, `942 assertions`
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php` → `9 passed`, `66 assertions`
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Unit/Support/AdminNavigationTest.php tests/Unit/Support/AdminBreadcrumbsTest.php` → `22 passed`, `119 assertions`
+- `rtk npm run build` → lulus setelah pemisahan halaman submenu Akademik
+- `rtk php artisan test` → `149 passed`, `960 assertions`
+- `rtk php artisan route:list --name=academic` → 13 route akademik terdaftar, termasuk `academic.activity-attendances.index`, `academic.assignments.index`, `academic.calendar.index`, dan `academic.report-cards.index`
+- `rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Feature/Database/SeederBaselineTest.php` → `17 passed`, `261 assertions`
+- `rtk ./vendor/bin/pint` → merapikan import test Akademik
+- `rtk npm run build` → lulus setelah halaman OCR Akademik tersisa
+- `rtk php artisan test` → `151 passed`, `1007 assertions`
+- `rtk php artisan migrate --force` → migration `2026_04_26_062000_create_academic_remaining_foundation_tables` lulus di database development
+- `rtk php artisan db:seed --class=AcademicModuleSeeder --force` → seeder akademik lulus di database development
 - `php artisan migrate:fresh --seed` → lulus di PostgreSQL development database
 - probe `Storage::disk('r2')` → `put`, `exists`, dan `delete` lulus
 
@@ -284,7 +347,7 @@ Setelah PostgreSQL dan Redis final, lakukan tes ulang untuk:
 - loading overlay form dan skeleton list pada halaman teacher
 - route dan submenu PPDB di modul `Anggota`
 - halaman `Pengaturan Web` PPDB beserta lazy default settings per instansi
-- CRUD `Beranda` dengan ilustrasi gambar/lottie dan switch tampilkan
+- CRUD `Beranda` dengan ilustrasi gambar/lottie, urutan, dan status aktif/nonaktif
 - CRUD `Jadwal` dengan kuota per jalur, biaya per jurusan, dan referensi `Jenis Tagihan`
 - CRUD `Status Kustom` dengan sisip urutan
 - sinkronisasi `Formulir Standar` dan `Formulir Kustom` terhadap render form publik
@@ -297,6 +360,13 @@ Setelah PostgreSQL dan Redis final, lakukan tes ulang untuk:
 - dropdown form publik untuk field standar yang punya master/katalog opsi
 - input `money` pada form publik, termasuk custom field `Uang`, format Rupiah, dan penyimpanan numeric
 - submit pendaftaran publik dan penyimpanan ke tabel `ppdb_registrations`
+- section pembayaran form publik, pilihan metode pembayaran awal, nomor invoice, dan halaman invoice publik
+- akses invoice publik dengan token `key` serta penolakan token kosong/salah
+- perubahan metode pembayaran invoice sebelum ada pembayaran dan penolakan perubahan setelah pembayaran tercatat
+- halaman cek status publik berdasarkan nomor pendaftaran
+- timeline publik yang mengikuti tahapan aktif dari `Beranda`
+- tahapan PPDB seperti ujian/wawancara diambil dari alur `Beranda`, bukan dari daftar status terpisah
+- cek status publik tidak mengekspos token invoice
 - halaman admin `Data Pendaftar`, filter status, detail snapshot hasil submit, update status, catatan internal, reviewer, catat pembayaran ledger, void pembayaran, dan konversi jadi siswa
 - halaman admin `Pembayaran PPDB`, filter status bayar, form catat pembayaran, histori pembayaran, void dengan alasan, dan sinkronisasi jurnal Finance
 - halaman preview publik PPDB dan tracking kunjungan landing page
@@ -399,16 +469,16 @@ rtk php artisan test tests/Feature/Finance/FinanceOverviewTest.php
 
 Latest result:
 
-- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `8 passed`, `59 assertions`
-- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `14 passed`, `112 assertions`
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `27 passed`, `333 assertions`
 - `tests/Feature/Finance/FinanceOverviewTest.php`: `6 passed`, `28 assertions`
-- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php` + `tests/Feature/Finance/FinanceOverviewTest.php` + `tests/Feature/Security/SecurityHeadersTest.php`: `27 passed`, `196 assertions`
-- full suite `rtk php artisan test`: `124 passed`, `676 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php` + `tests/Feature/Finance/FinanceOverviewTest.php` + `tests/Feature/Security/SecurityHeadersTest.php`: `35 passed`, `374 assertions`
+- full suite `rtk php artisan test`: `134 passed`, `863 assertions`
 - `rtk npm run build`: Vite build passed
 
 Additional PPDB security validation:
 
-- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `11 passed`, `82 assertions`
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
 - form publik menolak instansi nonaktif
 - form publik menolak honeypot terisi
 - form publik menolak upload file dengan ekstensi tidak aman
@@ -418,6 +488,8 @@ Additional PPDB security validation:
 Validated coverage:
 
 - route `ppdb.payments.index` membuka halaman `Pembayaran PPDB` dengan Livewire `Ppdb\PaymentsIndex`
+- snapshot tagihan menyimpan `components` sebagai komposisi biaya yang ditampilkan di form publik dan detail admin
+- detail `Data Pendaftar` menampilkan nomor pendaftaran, total tagihan, sisa tagihan, status bayar, dan komposisi biaya
 - admin bisa mencatat pembayaran PPDB sebagai baris `ppdb_registration_payments`
 - pembayaran PPDB mengubah agregat `paid_amount` dan `payment_status` pada `ppdb_registrations`
 - pembayaran PPDB otomatis membuat jurnal Finance source `PpdbRegistrationPayment` dengan action `ppdb_payment_recorded`
@@ -436,8 +508,8 @@ rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php
 
 Latest result:
 
-- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `13 passed`, `117 assertions`
-- `tests/Feature/Ppdb/PpdbWebSettingsTest.php`: `7 passed`, `57 assertions`
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php`: `8 passed`, `109 assertions`
 
 Validated coverage:
 
@@ -460,19 +532,251 @@ rtk php artisan test
 
 Latest result:
 
-- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `13 passed`, `117 assertions`
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
 - `./vendor/bin/pint --test`: lulus
 - `npm run build`: lulus
-- full suite `php artisan test`: `124 passed`, `676 assertions`
+- full suite `php artisan test`: `134 passed`, `863 assertions`
 
 Validated coverage:
 
-- form publik menampilkan wizard per section dengan indikator langkah aktif, total langkah, dan daftar semua langkah
+- form publik menampilkan wizard per section dengan stepper kiri, indikator langkah aktif, total langkah, dan daftar semua langkah
+- panel form aktif memiliki target konten khusus untuk auto-scroll saat pendaftar pindah langkah
+- field inti bawaan sistem digabung ke section standar `Data Diri Calon Siswa`, sehingga tidak ada step `Data Diri Calon Siswa` dan `Formulir Data Diri Calon Siswa` yang terpisah
+- field kustom dengan kategori yang cocok ke section standar digabung ke section standar, bukan dibuat sebagai section duplikat
+- contoh tervalidasi: `Kegiatan Anak di Luar Sekolah` kategori `Data Diri Calon Siswa` masuk ke `Data Diri Calon Siswa`
 - langkah pertama memilih pengisi form: calon siswa sendiri atau orang tua/wali
 - mode orang tua/wali mewajibkan nama, no HP, dan alamat pengisi sebelum lanjut ke data calon siswa
 - field wilayah pengisi wali tersedia dari provinsi sampai kelurahan/desa dan aman sebagai opsional bila API wilayah tidak tersedia
 - copy section publik memakai bahasa pendaftar/panitia, bukan catatan internal developer
 - fallback tanpa JavaScript tetap memungkinkan semua section dibaca dan form dikirim
+
+## PPDB Public Invoice Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
+
+Validated coverage:
+
+- form publik merender section `Pembayaran` sebagai langkah pendaftaran
+- pendaftar hanya melihat metode yang saat ini tersedia untuk publik: `Tunai` dan `QRIS`
+- submit publik membuat `registration_number`, `invoice_number`, `invoice_access_token`, dan `preferred_payment_method`
+- submit publik redirect ke halaman invoice dengan token akses `key`
+- invoice publik tanpa token atau dengan token salah mengembalikan 404
+- invoice publik menampilkan nomor invoice, nomor pendaftaran, komposisi tagihan, total tagihan, minimum bayar, dan metode pembayaran
+- pendaftar dapat mengganti metode pembayaran dari invoice selama pembayaran belum tercatat
+- metode pembayaran tidak dapat diubah setelah pembayaran tercatat
+- update metode pembayaran invoice dicatat ke audit log
+
+## PPDB Daftar Ulang Operational Summary Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php
+rtk npm run build
+rtk ./vendor/bin/pint --test
+rtk php artisan test
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `19 passed`, `224 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `27 passed`, `333 assertions`
+- PPDB + Finance + Security gate: `35 passed`, `374 assertions`
+- full suite `php artisan test`: `134 passed`, `863 assertions`
+- `npm run build`: lulus
+- `./vendor/bin/pint --test`: lulus
+
+Validated coverage:
+
+- halaman status publik menampilkan `Daftar Ulang` untuk pendaftar yang sudah diterima
+- komponen biaya daftar ulang mengikuti konfigurasi `Pengaturan Web > Daftar Ulang`
+- komponen biaya yang spesifik jurusan hanya muncul untuk jurusan pendaftar yang sesuai
+- total biaya daftar ulang dihitung dari komponen umum dan komponen jurusan pendaftar
+- kelengkapan data wajib dihitung dari `form_schema_snapshot` dan `submitted_data`
+- halaman status publik tetap tidak mengekspos `invoice_access_token`
+- detail admin `Data Pendaftar` menampilkan `Ringkasan Daftar Ulang` dengan biaya dan data wajib yang belum lengkap
+- ledger pembayaran aktif tetap memproses tagihan pendaftaran PPDB, bukan tagihan daftar ulang terpisah
+
+## PPDB Requirements & Information Rich Text Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php -l app/Support/Ppdb/RichTextContent.php
+rtk php -l app/Livewire/Ppdb/WebSettings.php
+rtk php -l app/Services/PpdbWebSettingsService.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php
+rtk npm run build
+rtk ./vendor/bin/pint --test
+rtk php artisan test
+```
+
+Latest result:
+
+- syntax check `RichTextContent`, `WebSettings`, dan `PpdbWebSettingsService`: lulus
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php`: `8 passed`, `109 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `27 passed`, `333 assertions`
+- PPDB + Finance + Security gate: `35 passed`, `374 assertions`
+- full suite `php artisan test`: `134 passed`, `863 assertions`
+- `npm run build`: lulus
+- `./vendor/bin/pint --test`: lulus
+
+Validated coverage:
+
+- blok teks `Persyaratan` dan `Informasi` bisa menyimpan heading, paragraf, list, link aman, dan blockquote
+- HTML editor disanitasi sebelum tersimpan pada setting per instansi
+- link `javascript:`, atribut event seperti `onclick`, dan tag `script` tidak ikut tersimpan atau tampil di website publik
+- halaman publik PPDB merender konten rich text yang sudah disanitasi dengan style `.ppdb-rich-content`
+
+## Academic Foundation, Schedule & Attendance Recap Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php -l app/Livewire/Academic/Overview.php
+rtk php -l app/Livewire/Academic/AttendanceIndex.php
+rtk php -l app/Livewire/Academic/AttendanceEntry.php
+rtk php -l app/Livewire/Academic/ScheduleIndex.php
+rtk php -l app/Models/AcademicAttendance.php
+rtk php -l app/Models/AcademicSubject.php
+rtk php -l app/Models/AcademicSchedule.php
+rtk php -l app/Services/AcademicAttendanceEntryService.php
+rtk php -l tests/Feature/Academic/AcademicModuleTest.php
+rtk php artisan route:list --name=academic
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php
+rtk php artisan test tests/Feature/Database/SeederBaselineTest.php tests/Unit/Support/AdminBreadcrumbsTest.php
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Security/SecurityHeadersTest.php
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php
+rtk npm run build
+rtk ./vendor/bin/pint --test
+rtk php artisan test
+rtk php artisan migrate --force
+rtk php artisan db:seed --class=AcademicModuleSeeder --force
+```
+
+Latest result:
+
+- syntax check model, Livewire component, dan test Akademik: lulus
+- route `academic.index`, `academic.classes.index`, `academic.subjects.index`, `academic.schedules.index`, `academic.attendances.index`, `academic.attendances.students`, `academic.attendances.staff`, `academic.attendances.subjects`, dan `academic.attendances.entry`: terdaftar
+- `tests/Feature/Academic/AcademicModuleTest.php`: `9 passed`, `66 assertions`
+- Academic/navigation targeted gate: `22 passed`, `119 assertions`
+- full suite `php artisan test`: `149 passed`, `960 assertions`
+- `npm run build`: lulus
+- `./vendor/bin/pint --test`: lulus
+- migration `2026_04_26_050000_create_academic_module_tables`, `2026_04_26_060000_create_academic_schedules_table`, dan `2026_04_26_061000_add_schedule_to_academic_attendances_table`: lulus di database development
+- `AcademicModuleSeeder`: lulus di database development
+
+Validated coverage:
+
+- halaman `Akademik > Ringkasan` dapat dibuka oleh user berizin dan memuat Livewire `Academic\Overview`
+- halaman `Akademik > Kelas` dapat dibuka oleh user berizin dan memuat Livewire `Academic\ClassIndex`
+- halaman `Akademik > Mata Pelajaran` dapat dibuka oleh user berizin dan memuat Livewire `Academic\SubjectIndex`
+- halaman `Akademik > Jadwal` dapat dibuka oleh user berizin dan memuat Livewire `Academic\ScheduleIndex`
+- halaman `Akademik > Rekap Siswa`, `Rekap Guru & Staf`, dan `Rekap Guru Mapel` dapat dibuka oleh user berizin lewat route terpisah dan memuat Livewire `Academic\AttendanceIndex`
+- halaman `Akademik > Input Presensi` dapat dibuka oleh user dengan `academic.manage` dan ditolak untuk user view-only
+- ringkasan akademik menampilkan tahun ajaran, kelas aktif, mata pelajaran, dan rekap guru mapel bulan berjalan
+- ringkasan akademik menampilkan jumlah jadwal mingguan dan cuplikan jadwal aktif
+- jadwal akademik menampilkan slot mingguan serta bisa difilter berdasarkan hari dan guru
+- input presensi dapat menyimpan presensi harian siswa dan presensi guru mapel yang terhubung ke jadwal
+- rekap presensi memisahkan halaman siswa, guru & staf, dan guru mapel
+- baseline `AcademicModuleSeeder` membuat master mata pelajaran awal dan jadwal contoh ketika guru dummy tersedia
+- permission akademik masuk RBAC registry dan breadcrumb route akademik terselesaikan
+
+## Academic Permission Sync & OCR Menu Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan db:seed --class=RolesAndPermissionsSeeder
+rtk php artisan route:list --name=academic
+rtk php -l app/Support/AdminNavigation.php
+rtk php -l tests/Feature/Support/AdminNavigationStateTest.php
+rtk php -l app/Livewire/Academic/ClassIndex.php
+rtk php -l app/Livewire/Academic/SubjectIndex.php
+rtk php -l app/Livewire/Academic/AttendanceIndex.php
+rtk php -l app/Livewire/Academic/AttendanceEntry.php
+rtk ./vendor/bin/pint --test app/Support/AdminNavigation.php tests/Feature/Support/AdminNavigationStateTest.php tests/Unit/Support/AdminNavigationTest.php
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Unit/Support/AdminNavigationTest.php
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Unit/Support/AdminNavigationTest.php tests/Unit/Support/AdminBreadcrumbsTest.php
+rtk npm run build
+rtk php artisan test
+```
+
+Latest result:
+
+- `academic.view` dan `academic.manage` tersedia lagi di database lokal setelah `RolesAndPermissionsSeeder`
+- role `admin` memiliki `academic.view` dan `academic.manage`
+- route `academic.index`, `academic.classes.index`, `academic.subjects.index`, `academic.schedules.index`, `academic.attendances.index`, `academic.attendances.students`, `academic.attendances.staff`, `academic.attendances.subjects`, dan `academic.attendances.entry`: terdaftar
+- targeted academic/navigation tests: `22 passed`, `119 assertions`
+- full suite `php artisan test`: `149 passed`, `960 assertions`
+- `npm run build`: lulus
+
+Validated coverage:
+
+- sidebar admin menampilkan kembali fitur Akademik yang sudah aktif: `Ringkasan`, `Kelas`, `Mata Pelajaran`, `Jadwal`, dan `Presensi`
+- submenu `Presensi` memuat `Rekap Siswa`, `Rekap Guru & Staf`, `Rekap Guru Mapel`, dan `Input Presensi`
+- submenu `Kelas`, `Mata Pelajaran`, `Rekap Siswa`, `Rekap Guru & Staf`, dan `Rekap Guru Mapel` membuka route/halaman khusus masing-masing
+- route lama `/academic/attendances` melakukan redirect ke halaman `Rekap Siswa`
+- active state sidebar Akademik mengikuti route khusus masing-masing submenu, bukan query pada halaman yang sama
+- `Akademik > Input Presensi` membaca query `mode` sebagai state awal untuk mode input presensi
+- catatan milestone ini sekarang superseded oleh validasi berikutnya: `Presensi Kegiatan`, `Tugas`, `Kalender Akademik`, dan `Rapor Siswa` sudah menjadi route/halaman baca-filter aktif
+
+## Academic Remaining OCR Foundation Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php -l app/Enums/AcademicAssignmentStatus.php
+rtk php -l app/Enums/AcademicEventCategory.php
+rtk php -l app/Enums/AcademicReportStatus.php
+rtk php -l app/Livewire/Academic/ActivityAttendanceIndex.php
+rtk php -l app/Livewire/Academic/AssignmentIndex.php
+rtk php -l app/Livewire/Academic/CalendarIndex.php
+rtk php -l app/Livewire/Academic/ReportCardIndex.php
+rtk php -l database/migrations/2026_04_26_062000_create_academic_remaining_foundation_tables.php
+rtk php -l database/seeders/AcademicModuleSeeder.php
+rtk php artisan route:list --name=academic
+rtk php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php tests/Feature/Database/SeederBaselineTest.php
+rtk ./vendor/bin/pint
+rtk npm run build
+rtk php artisan test
+rtk php artisan migrate --force
+rtk php artisan db:seed --class=AcademicModuleSeeder --force
+```
+
+Latest result:
+
+- syntax check enum, Livewire component, migration, dan seeder Akademik tersisa: lulus
+- route `academic.activity-attendances.index`, `academic.assignments.index`, `academic.calendar.index`, dan `academic.report-cards.index`: terdaftar
+- targeted academic/navigation/seeder gate: `17 passed`, `261 assertions`
+- full suite `php artisan test`: `151 passed`, `1007 assertions`
+- `npm run build`: lulus
+- `./vendor/bin/pint`: lulus setelah merapikan import test
+- migration `2026_04_26_062000_create_academic_remaining_foundation_tables`: lulus di database development
+- `AcademicModuleSeeder`: lulus di database development
+
+Validated coverage:
+
+- sidebar admin menampilkan `Presensi Kegiatan`, `Tugas`, `Kalender Akademik`, dan `Rapor Siswa` sebagai link aktif, bukan label `Segera`
+- active state sidebar untuk empat item OCR tersisa mengikuti route masing-masing
+- breadcrumb admin mengenali empat route OCR tersisa
+- halaman `Akademik > Presensi Kegiatan` memuat Livewire `Academic\ActivityAttendanceIndex` dan data kegiatan seeded
+- halaman `Akademik > Tugas` memuat Livewire `Academic\AssignmentIndex` dan data tugas seeded
+- halaman `Akademik > Kalender Akademik` memuat Livewire `Academic\CalendarIndex` dan agenda seeded
+- halaman `Akademik > Rapor Siswa` memuat Livewire `Academic\ReportCardIndex` dan rapor seeded
+- baseline seeder membuat event, tugas, presensi kegiatan, dan rapor contoh
 
 ## Security Headers Validation - 2026-04-26
 

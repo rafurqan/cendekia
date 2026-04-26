@@ -1,10 +1,11 @@
 <?php
 
-use App\Support\AdminNavigation;
 use App\Livewire\Actions\Logout;
+use App\Support\AdminNavigation;
 use Livewire\Volt\Component;
 
-new class extends Component {
+new class extends Component
+{
     /**
      * @var array<int, array<string, mixed>>
      */
@@ -83,11 +84,13 @@ new class extends Component {
     <aside
         class="fixed inset-y-0 left-0 z-50 flex w-44 flex-col border-r border-slate-200 bg-[linear-gradient(180deg,_#f8fafc_0%,_#eff6f1_100%)] shadow-xl transition duration-300 lg:translate-x-0 lg:shadow-none"
         :class="mobileOpen ? 'translate-x-0' : '-translate-x-full'">
-        <div class="border-b border-slate-200 px-4 pb-4 pt-5">
+        <div class="px-4 pb-4 pt-5">
             <a href="{{ route('dashboard') }}" class="flex justify-center" wire:navigate
                 @click="activeModule = null; profileMenuOpen = false">
                 <span
-                    class="inline-flex h-11 w-11 items-center justify-center rounded-3xl bg-emerald-600 text-sm font-semibold text-white shadow-sm">C</span>
+                    class="inline-flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-xl font-semibold text-white shadow-sm">
+                    C
+                </span>
             </a>
         </div>
 
@@ -193,37 +196,24 @@ new class extends Component {
 
                     @if ($children !== [])
                         @php
-                            $featureRoutes = collect($children)
-                                ->pluck('route')
-                                ->filter();
-                            $isFeatureActive = $featureRoutes->contains(function (string $routeName): bool {
-                                $routeWildcard = str($routeName)->contains('.')
-                                    ? str($routeName)->beforeLast('.')->append('.*')->value()
-                                    : $routeName;
-
-                                return request()->routeIs($routeName) || request()->routeIs($routeWildcard);
-                            });
+                            $isFeatureActive = (bool) ($feature['is_current'] ?? false);
                         @endphp
                         <div x-data="{ open: @js($isFeatureActive) }"
                             class="rounded-2xl border {{ $isFeatureActive ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-white' }}">
-                            <button
-                                type="button"
-                                @click="open = ! open"
-                                class="flex w-full items-center justify-between px-4 py-3 text-left text-sm"
-                            >
+                            <button type="button" @click="open = ! open"
+                                class="flex w-full items-center justify-between px-4 py-3 text-left text-sm">
                                 <div>
-                                    <div class="font-medium {{ $isFeatureActive ? 'text-emerald-800' : 'text-slate-700' }}">{{ $feature['label'] }}</div>
-                                    <div class="mt-1 text-xs {{ $isFeatureActive ? 'text-emerald-700' : 'text-slate-400' }}">{{ count($children) }} submenu</div>
+                                    <div
+                                        class="font-medium {{ $isFeatureActive ? 'text-emerald-800' : 'text-slate-700' }}">
+                                        {{ $feature['label'] }}</div>
+                                    <div
+                                        class="mt-1 text-xs {{ $isFeatureActive ? 'text-emerald-700' : 'text-slate-400' }}">
+                                        {{ count($children) }} submenu</div>
                                 </div>
 
-                                <svg
-                                    class="h-4 w-4 transition {{ $isFeatureActive ? 'text-emerald-700' : 'text-slate-400' }}"
-                                    :class="open ? 'rotate-180' : ''"
-                                    viewBox="0 0 20 20"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.8"
-                                >
+                                <svg class="h-4 w-4 transition {{ $isFeatureActive ? 'text-emerald-700' : 'text-slate-400' }}"
+                                    :class="open ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="none"
+                                    stroke="currentColor" stroke-width="1.8">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m5 7 5 5 5-5" />
                                 </svg>
                             </button>
@@ -232,18 +222,15 @@ new class extends Component {
                                 @foreach ($children as $child)
                                     @if ($child['built'] && $child['route'])
                                         @php
-                                            $childRoute = $child['route'];
-                                            $childWildcard = str($childRoute)->contains('.')
-                                                ? str($childRoute)->beforeLast('.')->append('.*')->value()
-                                                : $childRoute;
-                                            $isChildActive =
-                                                request()->routeIs($childRoute) || request()->routeIs($childWildcard);
+                                            $childUrl = \App\Support\AdminNavigation::itemUrl($child);
+                                            $isChildActive = (bool) ($child['is_current'] ?? false);
                                         @endphp
-                                        <a href="{{ route($childRoute) }}" wire:navigate
+                                        <a href="{{ $childUrl }}" wire:navigate
                                             @click="activeModule = null; profileMenuOpen = false; mobileOpen = false"
                                             class="flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition {{ $isChildActive ? 'border-emerald-300 bg-white text-emerald-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50' }}">
                                             <span class="font-medium">{{ $child['label'] }}</span>
-                                            <span class="text-xs text-slate-400">{{ $isChildActive ? 'Aktif' : 'Buka' }}</span>
+                                            <span
+                                                class="text-xs text-slate-400">{{ $isChildActive ? 'Aktif' : 'Buka' }}</span>
                                         </a>
                                     @else
                                         <div
@@ -258,14 +245,10 @@ new class extends Component {
                         </div>
                     @elseif ($feature['built'] && $feature['route'])
                         @php
-                            $featureRoute = $feature['route'];
-                            $featureWildcard = str($featureRoute)->contains('.')
-                                ? str($featureRoute)->beforeLast('.')->append('.*')->value()
-                                : $featureRoute;
-                            $isFeatureActive =
-                                request()->routeIs($featureRoute) || request()->routeIs($featureWildcard);
+                            $featureUrl = \App\Support\AdminNavigation::itemUrl($feature);
+                            $isFeatureActive = (bool) ($feature['is_current'] ?? false);
                         @endphp
-                        <a href="{{ route($featureRoute) }}" wire:navigate
+                        <a href="{{ $featureUrl }}" wire:navigate
                             @click="activeModule = null; profileMenuOpen = false; mobileOpen = false"
                             class="flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition {{ $isFeatureActive ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50' }}">
                             <span class="font-medium">{{ $feature['label'] }}</span>

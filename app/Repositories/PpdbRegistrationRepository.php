@@ -19,6 +19,7 @@ class PpdbRegistrationRepository extends EloquentRepository
         $query = PpdbRegistration::query()
             ->with([
                 'institution',
+                'setting',
                 'academicYear',
                 'student.memberCard',
                 'payments',
@@ -27,6 +28,7 @@ class PpdbRegistrationRepository extends EloquentRepository
                 $builder->where(function ($registrationQuery) use ($search): void {
                     $registrationQuery
                         ->where('registration_number', 'like', '%'.$search.'%')
+                        ->orWhere('invoice_number', 'like', '%'.$search.'%')
                         ->orWhere('applicant_name', 'like', '%'.$search.'%')
                         ->orWhere('applicant_email', 'like', '%'.$search.'%')
                         ->orWhere('applicant_phone', 'like', '%'.$search.'%');
@@ -46,6 +48,7 @@ class PpdbRegistrationRepository extends EloquentRepository
             PpdbRegistration::query()
                 ->with([
                     'institution',
+                    'setting',
                     'academicYear',
                     'reviewer',
                     'student.memberCard',

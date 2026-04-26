@@ -38,6 +38,22 @@ class StaffInstitution extends Model
         return $this->hasMany(StaffProfile::class, 'institution_id');
     }
 
+    /**
+     * @return HasMany<PpdbRegistration, $this>
+     */
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(PpdbRegistration::class, 'institution_id');
+    }
+
+    /**
+     * @return HasMany<AcademicSchedule, $this>
+     */
+    public function academicSchedules(): HasMany
+    {
+        return $this->hasMany(AcademicSchedule::class, 'institution_id');
+    }
+
     #[Scope]
     protected function active(Builder $query): void
     {

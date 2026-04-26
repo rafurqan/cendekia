@@ -73,6 +73,7 @@ class PaymentsIndex extends Component
             'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
             'paymentStatusOptions' => app(PpdbRegistrationService::class)->paymentStatusOptions(),
+            'paymentMethodOptions' => app(PpdbRegistrationService::class)->paymentMethodOptions(),
             'selectedRegistration' => $this->selectedRegistration(),
             'perPageOptions' => $this->perPageOptions(),
             'stats' => $this->stats(),
@@ -201,6 +202,7 @@ class PaymentsIndex extends Component
                 $builder->where(function (Builder $registrationQuery): void {
                     $registrationQuery
                         ->where('registration_number', 'like', '%'.$this->search.'%')
+                        ->orWhere('invoice_number', 'like', '%'.$this->search.'%')
                         ->orWhere('applicant_name', 'like', '%'.$this->search.'%')
                         ->orWhere('applicant_email', 'like', '%'.$this->search.'%')
                         ->orWhere('applicant_phone', 'like', '%'.$this->search.'%');
@@ -258,7 +260,7 @@ class PaymentsIndex extends Component
 
         $this->paymentForm = [
             'amount' => (string) $remainingAmount,
-            'payment_method' => '',
+            'payment_method' => $registration?->preferred_payment_method ?: 'Tunai',
             'paid_at' => now()->format('Y-m-d'),
             'notes' => '',
         ];
