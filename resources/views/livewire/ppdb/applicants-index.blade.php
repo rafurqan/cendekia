@@ -243,63 +243,73 @@
                     </div>
                 </div>
 
-                <form wire:submit="updateWorkflow" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                    <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_auto] lg:items-start">
-                        <div>
-                            <label for="ppdb-selected-status" class="mb-2 block text-sm font-medium text-slate-700">Status pendaftaran</label>
-                            <select
-                                id="ppdb-selected-status"
-                                wire:model="status"
-                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                wire:loading.attr="disabled"
-                                wire:target="updateWorkflow"
-                            >
-                                @foreach ($statusOptions as $statusValue => $statusLabel)
-                                    <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
-                                @endforeach
-                            </select>
-                            @error('status')
-                                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
+                @if ($canUpdate)
+                    <form wire:submit="updateWorkflow" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                        <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_auto] lg:items-start">
+                            <div>
+                                <label for="ppdb-selected-status" class="mb-2 block text-sm font-medium text-slate-700">Status pendaftaran</label>
+                                <select
+                                    id="ppdb-selected-status"
+                                    wire:model="status"
+                                    class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    wire:loading.attr="disabled"
+                                    wire:target="updateWorkflow"
+                                >
+                                    @foreach ($statusOptions as $statusValue => $statusLabel)
+                                        <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
+                                    @endforeach
+                                </select>
+                                @error('status')
+                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
 
-                        <div>
-                            <label for="ppdb-internal-notes" class="mb-2 block text-sm font-medium text-slate-700">Catatan internal</label>
-                            <textarea
-                                id="ppdb-internal-notes"
-                                wire:model="internalNotes"
-                                rows="3"
-                                placeholder="Contoh: Berkas KK belum jelas, hubungi wali untuk upload ulang."
-                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                wire:loading.attr="disabled"
-                                wire:target="updateWorkflow"
-                            ></textarea>
-                            @error('internalNotes')
-                                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                            @enderror
-                            @if ($selectedRegistration->reviewer)
-                                <p class="mt-2 text-xs text-slate-500">Terakhir direview oleh {{ $selectedRegistration->reviewer->name }} pada {{ $selectedRegistration->reviewed_at?->format('d M Y H:i') ?? '-' }}.</p>
-                            @endif
-                        </div>
+                            <div>
+                                <label for="ppdb-internal-notes" class="mb-2 block text-sm font-medium text-slate-700">Catatan internal</label>
+                                <textarea
+                                    id="ppdb-internal-notes"
+                                    wire:model="internalNotes"
+                                    rows="3"
+                                    placeholder="Contoh: Berkas KK belum jelas, hubungi wali untuk upload ulang."
+                                    class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    wire:loading.attr="disabled"
+                                    wire:target="updateWorkflow"
+                                ></textarea>
+                                @error('internalNotes')
+                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                                @if ($selectedRegistration->reviewer)
+                                    <p class="mt-2 text-xs text-slate-500">Terakhir direview oleh {{ $selectedRegistration->reviewer->name }} pada {{ $selectedRegistration->reviewed_at?->format('d M Y H:i') ?? '-' }}.</p>
+                                @endif
+                            </div>
 
-                        <div class="lg:pt-7">
-                            <button
-                                type="submit"
-                                class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto"
-                                wire:loading.attr="disabled"
-                                wire:target="updateWorkflow"
-                            >
-                                <span wire:loading.remove wire:target="updateWorkflow">Simpan Status</span>
-                                <span wire:loading wire:target="updateWorkflow">Menyimpan...</span>
-                            </button>
+                            <div class="lg:pt-7">
+                                <button
+                                    type="submit"
+                                    class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto"
+                                    wire:loading.attr="disabled"
+                                    wire:target="updateWorkflow"
+                                >
+                                    <span wire:loading.remove wire:target="updateWorkflow">Simpan Status</span>
+                                    <span wire:loading wire:target="updateWorkflow">Menyimpan...</span>
+                                </button>
+                            </div>
                         </div>
+                    </form>
+                @else
+                    <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-600">
+                        Akun Anda hanya memiliki akses baca data pendaftar PPDB.
                     </div>
-                </form>
+                @endif
 
+                @if ($canUpdate)
                 <div class="mt-6 grid gap-6 xl:grid-cols-2">
                     <form wire:submit="updatePayment" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        @php
+                            $remainingPpdbPayment = max(0, (int) $selectedRegistration->payment_amount - (int) $selectedRegistration->paid_amount);
+                        @endphp
                         <h4 class="text-base font-semibold text-slate-900">Pembayaran PPDB</h4>
-                        <p class="mt-1 text-sm text-slate-500">Biaya mengikuti snapshot gelombang aktif dari pengaturan web saat pendaftaran dikirim.</p>
+                        <p class="mt-1 text-sm text-slate-500">Catat pembayaran per transaksi. Saldo, status pembayaran, dan jurnal finance akan tersinkron otomatis.</p>
 
                         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                             <div>
@@ -318,30 +328,87 @@
                                 <dt class="font-medium text-slate-500">Minimum bayar</dt>
                                 <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->minimum_payment_amount) }}</dd>
                             </div>
+                            <div>
+                                <dt class="font-medium text-slate-500">Sudah dibayar</dt>
+                                <dd class="mt-1 text-slate-900">Rp {{ number_format($selectedRegistration->paid_amount) }}</dd>
+                            </div>
+                            <div>
+                                <dt class="font-medium text-slate-500">Sisa tagihan</dt>
+                                <dd class="mt-1 text-slate-900">Rp {{ number_format($remainingPpdbPayment) }}</dd>
+                            </div>
                         </dl>
 
-                        <div class="mt-4 grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+                        <div class="mt-4 grid gap-4 lg:grid-cols-2">
                             <div>
-                                <label for="ppdb-payment-status" class="mb-2 block text-sm font-medium text-slate-700">Status pembayaran</label>
-                                <select id="ppdb-payment-status" wire:model="paymentStatus" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
-                                    @foreach ($paymentStatusOptions as $paymentStatusValue => $paymentStatusLabel)
-                                        <option value="{{ $paymentStatusValue }}">{{ $paymentStatusLabel }}</option>
-                                    @endforeach
-                                </select>
-                                @error('paymentStatus')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                                <label for="ppdb-payment-amount" class="mb-2 block text-sm font-medium text-slate-700">Nominal pembayaran</label>
+                                <input id="ppdb-payment-amount" type="number" min="1" max="{{ $remainingPpdbPayment }}" wire:model="paymentForm.amount" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('paymentForm.amount')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                             </div>
 
                             <div>
-                                <label for="ppdb-paid-amount" class="mb-2 block text-sm font-medium text-slate-700">Nominal dibayar</label>
-                                <input id="ppdb-paid-amount" type="number" min="0" wire:model="paidAmount" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
-                                @error('paidAmount')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
-                                @if ($selectedRegistration->paid_at)
-                                    <p class="mt-2 text-xs text-slate-500">Update terakhir pembayaran: {{ $selectedRegistration->paid_at?->format('d M Y H:i') }}</p>
-                                @endif
+                                <label for="ppdb-payment-method" class="mb-2 block text-sm font-medium text-slate-700">Metode pembayaran</label>
+                                <input id="ppdb-payment-method" type="text" wire:model="paymentForm.payment_method" placeholder="Tunai, transfer, QRIS" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('paymentForm.payment_method')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div>
+                                <label for="ppdb-payment-date" class="mb-2 block text-sm font-medium text-slate-700">Tanggal pembayaran</label>
+                                <input id="ppdb-payment-date" type="date" wire:model="paymentForm.paid_at" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('paymentForm.paid_at')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div>
+                                <label for="ppdb-payment-notes" class="mb-2 block text-sm font-medium text-slate-700">Catatan</label>
+                                <input id="ppdb-payment-notes" type="text" wire:model="paymentForm.notes" placeholder="Opsional" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                @error('paymentForm.notes')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
                             </div>
                         </div>
 
-                        <button type="submit" class="mt-4 inline-flex items-center justify-center rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700">Simpan Pembayaran</button>
+                        <button type="submit" @disabled($remainingPpdbPayment <= 0) class="mt-4 inline-flex items-center justify-center rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-300" wire:loading.attr="disabled" wire:target="updatePayment">
+                            <span wire:loading.remove wire:target="updatePayment">Catat Pembayaran</span>
+                            <span wire:loading wire:target="updatePayment">Mencatat...</span>
+                        </button>
+
+                        <div class="mt-5 border-t border-slate-200 pt-4">
+                            <h5 class="text-sm font-semibold text-slate-900">Histori pembayaran</h5>
+                            <div class="mt-3 space-y-3">
+                                @forelse ($selectedRegistration->payments->sortByDesc('paid_at') as $payment)
+                                    <div class="rounded-xl border {{ $payment->voided_at ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-slate-50' }} px-4 py-3 text-sm">
+                                        <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                            <div>
+                                                <div class="font-semibold text-slate-900">{{ $payment->receipt_number }} · Rp {{ number_format($payment->amount) }}</div>
+                                                <div class="mt-1 text-slate-600">{{ $payment->paid_at?->format('d M Y') ?? '-' }} · {{ $payment->payment_method ?: 'Metode belum diisi' }}</div>
+                                                @if ($payment->notes)
+                                                    <div class="mt-1 text-slate-500">{{ $payment->notes }}</div>
+                                                @endif
+                                                @if ($payment->voided_at)
+                                                    <div class="mt-2 text-rose-700">Dibatalkan: {{ $payment->void_reason }}</div>
+                                                @endif
+                                            </div>
+                                            @if (! $payment->voided_at)
+                                                <button type="button" wire:click="prepareVoidPayment('{{ $payment->id }}')" class="inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100">
+                                                    Batalkan
+                                                </button>
+                                            @endif
+                                        </div>
+
+                                        @if ($voidPaymentId === $payment->id)
+                                            <div class="mt-3 rounded-xl border border-rose-200 bg-white p-3">
+                                                <label for="ppdb-void-reason-{{ $payment->id }}" class="mb-2 block text-sm font-medium text-slate-700">Alasan pembatalan</label>
+                                                <textarea id="ppdb-void-reason-{{ $payment->id }}" wire:model="voidReason" rows="2" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-rose-500 focus:ring-rose-500"></textarea>
+                                                @error('voidReason')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                                                <button type="button" wire:click="voidPayment" class="mt-3 inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700" wire:loading.attr="disabled" wire:target="voidPayment">
+                                                    <span wire:loading.remove wire:target="voidPayment">Konfirmasi Pembatalan</span>
+                                                    <span wire:loading wire:target="voidPayment">Membatalkan...</span>
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @empty
+                                    <p class="text-sm text-slate-500">Belum ada pembayaran yang dicatat.</p>
+                                @endforelse
+                            </div>
+                        </div>
                     </form>
 
                     <form wire:submit="convertToStudent" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -367,6 +434,7 @@
                         @endif
                     </form>
                 </div>
+                @endif
 
                 <div class="mt-6 space-y-6">
                     @foreach (data_get($selectedRegistration->form_schema_snapshot, 'sections', []) as $section)
@@ -387,6 +455,7 @@
                                         $displayValue = is_array($value) && array_key_exists('label', $value)
                                             ? $value['label']
                                             : (is_scalar($value) ? (string) $value : null);
+                                        $isMoneyField = ($field['input_type'] ?? null) === 'money' && filled($displayValue);
                                     @endphp
 
                                     <div class="grid gap-3 px-5 py-4 lg:grid-cols-[240px_minmax(0,1fr)]">
@@ -396,6 +465,8 @@
                                                 <a href="{{ $storedFileUrl }}" target="_blank" rel="noreferrer" class="inline-flex items-center rounded-xl bg-slate-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-800">
                                                     Buka {{ $value['original_name'] ?? 'File' }}
                                                 </a>
+                                            @elseif ($isMoneyField)
+                                                <div>Rp {{ number_format((int) $displayValue, 0, ',', '.') }}</div>
                                             @elseif (filled($displayValue))
                                                 <div class="whitespace-pre-line">{{ $displayValue }}</div>
                                             @else

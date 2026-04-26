@@ -25,7 +25,7 @@
 
             <div class="min-h-screen pt-16 lg:pl-44 lg:pt-0">
                 @if (isset($header))
-                    <header class="sticky top-16 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur lg:top-0">
+                    <header class="sticky top-16 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 lg:top-0">
                         <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                             <x-admin.breadcrumbs :items="$breadcrumbs" />
                             {{ $header }}

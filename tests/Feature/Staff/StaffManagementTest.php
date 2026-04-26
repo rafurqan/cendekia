@@ -127,6 +127,21 @@ class StaffManagementTest extends TestCase
         ]);
     }
 
+    public function test_staff_master_data_seeder_keeps_expected_institutions_only(): void
+    {
+        $this->assertSame(
+            [
+                'SD Primanus',
+                'SMP Unggulan Al Istiqomah',
+                'SMA Primanus Boarding Scholl',
+            ],
+            StaffInstitution::query()
+                ->orderBy('sort_order')
+                ->pluck('name')
+                ->all(),
+        );
+    }
+
     public function test_admin_can_update_staff_profile_from_dedicated_edit_form(): void
     {
         $staff = StaffProfile::query()->create([
@@ -164,7 +179,7 @@ class StaffManagementTest extends TestCase
     public function test_staff_management_search_and_filters_work(): void
     {
         $schoolInstitution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
-        $foundationInstitution = StaffInstitution::query()->where('code', 'foundation')->firstOrFail();
+        $boardingSchoolInstitution = StaffInstitution::query()->where('code', 'boarding-school')->firstOrFail();
         $financeType = StaffType::query()->where('code', 'finance')->firstOrFail();
         $libraryType = StaffType::query()->where('code', 'library')->firstOrFail();
 
@@ -179,7 +194,7 @@ class StaffManagementTest extends TestCase
         ]);
 
         StaffProfile::query()->create([
-            'institution_id' => $foundationInstitution->id,
+            'institution_id' => $boardingSchoolInstitution->id,
             'full_name' => 'Library Staff',
             'gender' => Gender::Female->value,
             'phone' => '082222222222',

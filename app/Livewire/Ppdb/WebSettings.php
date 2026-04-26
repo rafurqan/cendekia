@@ -2458,7 +2458,7 @@ class WebSettings extends Component
      */
     protected function customFieldInputTypeOptions(): array
     {
-        return ['Teks', 'Paragraf', 'Angka', 'Tanggal', 'File', 'Pilihan'];
+        return ['Teks', 'Paragraf', 'Angka', 'Uang', 'Tanggal', 'File', 'Pilihan'];
     }
 
     /**

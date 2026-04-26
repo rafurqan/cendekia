@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'institution_id',
@@ -99,5 +100,21 @@ class PpdbRegistration extends Model
     public function converter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'converted_by');
+    }
+
+    /**
+     * @return HasMany<PpdbRegistrationPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PpdbRegistrationPayment::class, 'ppdb_registration_id');
+    }
+
+    /**
+     * @return HasMany<PpdbRegistrationPayment, $this>
+     */
+    public function activePayments(): HasMany
+    {
+        return $this->payments()->active();
     }
 }

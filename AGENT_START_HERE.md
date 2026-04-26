@@ -76,14 +76,17 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
   - [app/Support/Ppdb/PpdbWebSettingDefaults.php](app/Support/Ppdb/PpdbWebSettingDefaults.php)
   - [app/Models/PpdbWebSetting.php](app/Models/PpdbWebSetting.php)
   - [app/Models/PpdbRegistration.php](app/Models/PpdbRegistration.php)
+  - [app/Models/PpdbRegistrationPayment.php](app/Models/PpdbRegistrationPayment.php)
   - [app/Models/PpdbPageVisit.php](app/Models/PpdbPageVisit.php)
   - [app/Http/Controllers/Ppdb/ShowPublicWebsiteController.php](app/Http/Controllers/Ppdb/ShowPublicWebsiteController.php)
   - [app/Http/Controllers/Ppdb/PublicRegistrationController.php](app/Http/Controllers/Ppdb/PublicRegistrationController.php)
   - [app/Livewire/Ppdb/ApplicantsIndex.php](app/Livewire/Ppdb/ApplicantsIndex.php)
+  - [app/Livewire/Ppdb/PaymentsIndex.php](app/Livewire/Ppdb/PaymentsIndex.php)
   - [resources/views/ppdb/web-settings.blade.php](resources/views/ppdb/web-settings.blade.php)
   - [resources/views/livewire/ppdb/web-settings.blade.php](resources/views/livewire/ppdb/web-settings.blade.php)
   - [resources/views/ppdb/public-register.blade.php](resources/views/ppdb/public-register.blade.php)
   - [resources/views/livewire/ppdb/applicants-index.blade.php](resources/views/livewire/ppdb/applicants-index.blade.php)
+  - [resources/views/livewire/ppdb/payments-index.blade.php](resources/views/livewire/ppdb/payments-index.blade.php)
   - [resources/views/ppdb/public-show.blade.php](resources/views/ppdb/public-show.blade.php)
   - [resources/views/ppdb/payments/index.blade.php](resources/views/ppdb/payments/index.blade.php)
 - Diskusi konsep PPDB yang sedang dikunci sebelum implementasi lanjutan sekarang dicatat di:
@@ -91,10 +94,17 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
 - Baseline `Pengaturan Web` PPDB yang aktif sekarang:
   - settings tersimpan per instansi pada tabel `ppdb_web_settings`
   - submit pendaftaran publik tersimpan pada tabel `ppdb_registrations`
+  - pembayaran pendaftaran tersimpan sebagai ledger historis pada tabel `ppdb_registration_payments`
   - analytics kunjungan landing page tersimpan pada tabel `ppdb_page_visits`
   - default konfigurasi otomatis dibuat saat halaman dibuka pertama kali
   - route preview publik aktif pada `/ppdb-site/{institution:code}`
   - route form pendaftaran publik aktif pada `/ppdb-site/{institution:code}/pendaftaran`
+  - route publik PPDB menolak instansi nonaktif
+  - submit form publik PPDB memakai rate limiter `ppdb-registration`, honeypot, dan whitelist upload `pdf/jpg/jpeg/png/webp`
+  - form pendaftaran publik sekarang memakai wizard per section dengan indikator langkah aktif, total langkah, dan daftar step
+  - langkah pertama form publik memilih pengisi: calon siswa sendiri atau orang tua/wali
+  - jika orang tua/wali mengisi, form mengumpulkan nama, no HP, alamat, dan pilihan wilayah pengisi sebelum masuk ke data calon siswa
+  - dropdown wilayah pengisi wali memakai open API wilayah Indonesia Emsifa di browser, dengan alamat pengisi sebagai fallback wajib bila API tidak tersedia
   - tab yang sekarang sudah punya baseline isi dan interaksi penyimpanan:
     - `Profil`
     - `Beranda`
@@ -112,13 +122,17 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
     - `Jadwal` menyimpan gelombang, tanggal, kuota `global/per jalur`, biaya `semua jurusan/per jurusan`, jenis tagihan, posisi status pembayaran, dan status publikasi
     - `Status Kustom` menyimpan daftar status yang bisa disisip pada urutan tertentu dan menggeser status lain
     - `Formulir Standar` dan `Formulir Kustom` menjadi source of truth form pendaftaran publik per instansi
+    - field standar yang punya master/katalog opsi dirender sebagai dropdown di form publik; pekerjaan orang tua memakai master `occupations`, pendidikan orang tua memakai `education_levels`, dan field uang memakai format Rupiah di UI tetapi tetap disimpan numeric
+    - `Formulir Kustom` mendukung jenis input `Uang`
     - `Program Khusus` mengelola `jalur penerimaan`, `sistem pendidikan`, dan `jenis tagihan`
     - `Persyaratan` dan `Informasi` memakai konten fleksibel berbasis blok teks/gambar
     - `Daftar Ulang` memakai referensi master `Jurusan` dan `Jenis Tagihan`
   - panel utilitas `Analitik` sekarang menampilkan ringkasan harian/bulanan dan tren kunjungan landing page PPDB
   - halaman publik PPDB sekarang menampilkan hero, alur pendaftaran, CTA ke form pendaftaran, jadwal & biaya, konten persyaratan, konten informasi, dan daftar siswa aktif tahun ajaran terkait
-  - halaman admin `Data Pendaftar` sekarang sudah menampilkan daftar submit pendaftaran, detail isi form, workflow status, catatan internal, pembayaran, dan konversi menjadi siswa aktif + kartu
-  - halaman admin `Pembayaran PPDB` sekarang menampilkan ringkasan tagihan/dibayar/status dari snapshot biaya pendaftaran
+  - halaman admin `Data Pendaftar` sekarang sudah menampilkan daftar submit pendaftaran, detail isi form, workflow status, catatan internal, catat pembayaran ledger, void pembayaran, dan konversi menjadi siswa aktif + kartu
+  - halaman admin `Pembayaran PPDB` sekarang mengelola filter status bayar, catat pembayaran, histori pembayaran, void pembayaran, dan sinkronisasi jurnal Finance
+  - audit log PPDB sekarang mencatat submit publik, update status pendaftar, pembayaran, void pembayaran, dan konversi menjadi siswa
+  - middleware global `AddSecurityHeaders` sekarang menambahkan security headers defensif; CSP masih sengaja belum enforcing sampai audit Livewire/Vite dilakukan
   - baseline code `Pengaturan Web` sekarang sudah mengikuti keputusan konsep yang dikunci di `20_ppdb_concept_blueprint.md`
 - Master data staf yang aktif sekarang:
   - `staff_institutions`
@@ -168,6 +182,10 @@ Jika ada konflik antara dokumen lama dan code sekarang, ikuti code yang aktif da
 - Untuk API auth, pertahankan source of truth TTL di [config/cendekia.php](config/cendekia.php) dan `config/sanctum.php`.
 - Untuk upload media, gunakan disk dari [config/cendekia.php](config/cendekia.php), jangan hardcode `public`.
 - Modul Administrasi foundation aktif; baca [24_administrasi_module_blueprint.md](24_administrasi_module_blueprint.md) sebelum memperdalam Tagihan/Inventaris/Pengumuman/Donasi/Whatsapp/Buku Tamu.
+- Modul Keuangan aktif sebagai fondasi transaksi awal pada route `finance.index` dan `finance.transactions.index`; jangan anggap ini transaksi finance-grade penuh karena approval, rekonsiliasi bank, dan closing period belum final.
+- Pembayaran Tagihan Administrasi sudah punya ledger historis `administration_invoice_payments`, mendukung void dengan alasan, dan otomatis membentuk jurnal Keuangan; jangan kembali ke pola hapus baris atau hanya menimpa `administration_invoices.paid_amount`.
+- Pembayaran PPDB sudah punya ledger historis `ppdb_registration_payments`, mendukung void dengan alasan, dan otomatis membentuk jurnal Keuangan; jangan kembali ke pola update manual `ppdb_registrations.paid_amount` tanpa ledger.
+- Fondasi Keuangan aktif memakai `finance_accounts`, `finance_journal_entries`, dan `finance_journal_lines`; akun default per instansi dibuat oleh `FinanceFoundationSeeder`, termasuk kas, pendapatan administrasi, pendapatan PPDB, dan beban operasional.
 - Response auth API harus tetap konsisten dalam Bahasa Indonesia.
 - `must_change_password` saat ini bersifat advisory. Gunakan banner atau pengingat, bukan redirect paksa ke profile.
 - Jangan hidupkan lagi flow reset password berbasis token/link kecuali memang ada keputusan produk baru. Baseline aktif sekarang adalah password sementara via RabbitMQ + SMTP.

@@ -3,9 +3,11 @@
 namespace App\Livewire\Ppdb;
 
 use App\Enums\PermissionName;
+use App\Events\ActivityOccurred;
 use App\Livewire\Concerns\InteractsWithPerPage;
 use App\Models\AcademicYear;
 use App\Models\PpdbRegistration;
+use App\Models\PpdbRegistrationPayment;
 use App\Models\StaffInstitution;
 use App\Repositories\PpdbRegistrationRepository;
 use App\Services\PpdbRegistrationService;
@@ -35,16 +37,29 @@ class ApplicantsIndex extends Component
 
     public string $internalNotes = '';
 
-    public string $paymentStatus = 'unpaid';
+    /**
+     * @var array{amount: string, payment_method: string, paid_at: string, notes: string}
+     */
+    public array $paymentForm = [
+        'amount' => '0',
+        'payment_method' => '',
+        'paid_at' => '',
+        'notes' => '',
+    ];
 
-    public string $paidAmount = '0';
+    public string $voidPaymentId = '';
+
+    public string $voidReason = '';
 
     public string $cardNumber = '';
+
+    public bool $canUpdate = false;
 
     public function mount(): void
     {
         Gate::authorize(PermissionName::PpdbView->value);
 
+        $this->canUpdate = Gate::allows(PermissionName::PpdbUpdate->value);
         $this->initializePerPage();
     }
 
@@ -86,8 +101,9 @@ class ApplicantsIndex extends Component
         if ($registration = $this->selectedRegistration()) {
             $this->status = $registration->status;
             $this->internalNotes = (string) $registration->internal_notes;
-            $this->paymentStatus = $registration->payment_status;
-            $this->paidAmount = (string) $registration->paid_amount;
+            $this->resetPaymentForm($registration);
+            $this->voidPaymentId = '';
+            $this->voidReason = '';
             $this->cardNumber = '';
         }
     }
@@ -97,8 +113,9 @@ class ApplicantsIndex extends Component
         $this->selectedRegistrationId = '';
         $this->status = 'new';
         $this->internalNotes = '';
-        $this->paymentStatus = 'unpaid';
-        $this->paidAmount = '0';
+        $this->resetPaymentForm();
+        $this->voidPaymentId = '';
+        $this->voidReason = '';
         $this->cardNumber = '';
     }
 
@@ -127,6 +144,22 @@ class ApplicantsIndex extends Component
             'reviewed_by' => auth()->id(),
         ])->save();
 
+        event(new ActivityOccurred(
+            eventName: 'ppdb.registrations.workflow.updated',
+            category: 'members',
+            description: 'Status pendaftar PPDB diperbarui.',
+            actor: auth()->user(),
+            subject: $registration->fresh(),
+            changes: [
+                'status' => $validated['status'],
+                'has_internal_notes' => filled($validated['internalNotes']),
+            ],
+            context: [
+                'registration_number' => $registration->registration_number,
+                'institution_id' => $registration->institution_id,
+            ],
+        ));
+
         session()->flash('ppdb_applicants_status', 'Status pendaftar berhasil diperbarui.');
     }
 
@@ -135,11 +168,15 @@ class ApplicantsIndex extends Component
         Gate::authorize(PermissionName::PpdbUpdate->value);
 
         $validated = $this->validate([
-            'paymentStatus' => ['required', 'string', Rule::in(array_keys(app(PpdbRegistrationService::class)->paymentStatusOptions()))],
-            'paidAmount' => ['required', 'integer', 'min:0'],
+            'paymentForm.amount' => ['required', 'integer', 'min:1'],
+            'paymentForm.payment_method' => ['nullable', 'string', 'max:100'],
+            'paymentForm.paid_at' => ['nullable', 'date'],
+            'paymentForm.notes' => ['nullable', 'string', 'max:2000'],
         ], attributes: [
-            'paymentStatus' => 'status pembayaran',
-            'paidAmount' => 'nominal dibayar',
+            'paymentForm.amount' => 'nominal pembayaran',
+            'paymentForm.payment_method' => 'metode pembayaran',
+            'paymentForm.paid_at' => 'tanggal pembayaran',
+            'paymentForm.notes' => 'catatan pembayaran',
         ]);
 
         $registration = $this->selectedRegistration();
@@ -148,13 +185,55 @@ class ApplicantsIndex extends Component
             return;
         }
 
-        app(PpdbRegistrationService::class)->markPayment(
-            $registration,
-            $validated['paymentStatus'],
-            (int) $validated['paidAmount'],
-        );
+        try {
+            app(PpdbRegistrationService::class)->recordPayment($registration, $validated['paymentForm']);
+            $this->resetPaymentForm($registration->fresh());
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->validator->getMessageBag());
 
-        session()->flash('ppdb_applicants_payment', 'Status pembayaran berhasil diperbarui.');
+            return;
+        }
+
+        session()->flash('ppdb_applicants_payment', 'Pembayaran PPDB berhasil dicatat.');
+    }
+
+    public function prepareVoidPayment(string $paymentId): void
+    {
+        Gate::authorize(PermissionName::PpdbUpdate->value);
+
+        $this->voidPaymentId = $paymentId;
+        $this->voidReason = '';
+    }
+
+    public function voidPayment(): void
+    {
+        Gate::authorize(PermissionName::PpdbUpdate->value);
+
+        $this->validate([
+            'voidReason' => ['required', 'string', 'max:2000'],
+        ], attributes: [
+            'voidReason' => 'alasan pembatalan',
+        ]);
+
+        $payment = PpdbRegistrationPayment::query()->find($this->voidPaymentId);
+
+        if (! $payment) {
+            return;
+        }
+
+        try {
+            app(PpdbRegistrationService::class)->voidPayment($payment, $this->voidReason);
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->validator->getMessageBag());
+
+            return;
+        }
+
+        $this->voidPaymentId = '';
+        $this->voidReason = '';
+        $this->resetPaymentForm($this->selectedRegistration());
+
+        session()->flash('ppdb_applicants_payment', 'Pembayaran PPDB berhasil dibatalkan.');
     }
 
     public function convertToStudent(): void
@@ -214,5 +293,19 @@ class ApplicantsIndex extends Component
         return app(PpdbRegistrationRepository::class)
             ->findById($this->selectedRegistrationId)
             ->data();
+    }
+
+    protected function resetPaymentForm(?PpdbRegistration $registration = null): void
+    {
+        $remainingAmount = $registration
+            ? max(0, (int) $registration->payment_amount - (int) $registration->paid_amount)
+            : 0;
+
+        $this->paymentForm = [
+            'amount' => (string) $remainingAmount,
+            'payment_method' => '',
+            'paid_at' => now()->format('Y-m-d'),
+            'notes' => '',
+        ];
     }
 }

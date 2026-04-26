@@ -125,13 +125,16 @@ class InvoicesIndex extends Component
         Gate::authorize(PermissionName::AdministrationInvoicesManage->value);
 
         $invoice = AdministrationInvoice::query()->findOrFail($id);
+        $remainingAmount = max(0, (float) $invoice->amount - (float) $invoice->paid_amount);
+
         $this->paymentInvoiceId = $invoice->id;
         $this->paymentForm = [
-            'paid_amount' => (string) $invoice->paid_amount,
+            'paid_amount' => (string) $remainingAmount,
+            'remaining_amount' => (string) $remainingAmount,
             'payment_method' => $invoice->payment_method ?? 'Tunai',
             'status' => $invoice->status->value,
             'paid_at' => now()->format('Y-m-d\TH:i'),
-            'notes' => $invoice->notes,
+            'notes' => '',
         ];
         $this->showPaymentForm = true;
     }
@@ -155,26 +158,12 @@ class InvoicesIndex extends Component
         $validated = $this->validate($this->paymentRules())['paymentForm'];
         $invoice = AdministrationInvoice::query()->findOrFail((string) $this->paymentInvoiceId);
 
-        $amount = (float) $invoice->amount;
-        $paidAmount = (float) $validated['paid_amount'];
-
-        if ($paidAmount >= $amount && $amount > 0) {
-            $validated['status'] = AdministrationStatus::Paid->value;
-        } elseif ($paidAmount > 0) {
-            $validated['status'] = AdministrationStatus::Partial->value;
-        }
-
-        $service->upsertInvoice([
-            'institution_id' => $invoice->institution_id,
-            'student_id' => $invoice->student_id,
-            'title' => $invoice->title,
-            'description' => $invoice->description,
-            'amount' => $invoice->amount,
-            'issued_date' => $invoice->issued_date?->format('Y-m-d'),
-            'due_date' => $invoice->due_date?->format('Y-m-d'),
+        $service->recordInvoicePayment($invoice, [
+            'amount' => $validated['paid_amount'],
+            'payment_method' => $validated['payment_method'],
+            'paid_at' => $validated['paid_at'],
             'notes' => $validated['notes'],
-            ...$validated,
-        ], $invoice);
+        ]);
 
         $this->resetPaymentForm();
         $this->showPaymentForm = false;
@@ -216,7 +205,7 @@ class InvoicesIndex extends Component
     protected function paymentRules(): array
     {
         return [
-            'paymentForm.paid_amount' => ['required', 'numeric', 'min:0'],
+            'paymentForm.paid_amount' => ['required', 'numeric', 'min:1'],
             'paymentForm.payment_method' => ['nullable', 'string', 'max:100'],
             'paymentForm.status' => ['required', 'string'],
             'paymentForm.paid_at' => ['nullable', 'date'],
@@ -246,6 +235,7 @@ class InvoicesIndex extends Component
     {
         $this->paymentForm = [
             'paid_amount' => 0,
+            'remaining_amount' => 0,
             'payment_method' => 'Tunai',
             'status' => AdministrationStatus::Draft->value,
             'paid_at' => now()->format('Y-m-d\TH:i'),

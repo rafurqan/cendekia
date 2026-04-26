@@ -21,6 +21,7 @@ class PpdbRegistrationRepository extends EloquentRepository
                 'institution',
                 'academicYear',
                 'student.memberCard',
+                'payments',
             ])
             ->when($search !== '', function ($builder) use ($search): void {
                 $builder->where(function ($registrationQuery) use ($search): void {
@@ -49,6 +50,8 @@ class PpdbRegistrationRepository extends EloquentRepository
                     'reviewer',
                     'student.memberCard',
                     'converter',
+                    'payments.recorder',
+                    'payments.voider',
                 ])
                 ->find($id)
         );

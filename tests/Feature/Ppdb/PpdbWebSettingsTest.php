@@ -282,6 +282,32 @@ class PpdbWebSettingsTest extends TestCase
         Storage::disk('public')->assertExists($setting->requirement_sections['blocks'][1]['image_path']);
     }
 
+    public function test_custom_money_form_field_can_be_configured(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $institution = StaffInstitution::query()->orderBy('sort_order')->firstOrFail();
+
+        $this->actingAs($admin);
+
+        Livewire::test(WebSettings::class)
+            ->set('institutionId', $institution->id)
+            ->call('startAddingCustomFormField')
+            ->set('customFieldForm.label', 'Estimasi Biaya Tambahan')
+            ->set('customFieldForm.category', 'Informasi Tambahan')
+            ->set('customFieldForm.input_type', 'Uang')
+            ->set('customFieldForm.is_visible', true)
+            ->set('customFieldForm.is_required', false)
+            ->call('saveCustomFormField')
+            ->assertHasNoErrors()
+            ->call('saveCustomForm')
+            ->assertHasNoErrors();
+
+        $setting = PpdbWebSetting::query()->where('institution_id', $institution->id)->firstOrFail();
+
+        $this->assertSame('Estimasi Biaya Tambahan', $setting->custom_form_sections[0]['label']);
+        $this->assertSame('Uang', $setting->custom_form_sections[0]['input_type']);
+    }
+
     public function test_public_preview_page_renders_and_tracks_visit(): void
     {
         $this->seedBaseData();

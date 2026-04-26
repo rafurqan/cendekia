@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\AdministrationStatus;
 use App\Models\AdministrationInvoice;
+use App\Models\AdministrationInvoicePayment;
 use App\Models\Announcement;
 use App\Models\AnnouncementTemplate;
 use App\Models\DonationProgram;
@@ -16,12 +17,17 @@ use App\Models\Student;
 use App\Models\WhatsappMessage;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AdministrationService
 {
     public function upsertInvoice(array $attributes, ?AdministrationInvoice $invoice = null): AdministrationInvoice
     {
+        $isCreating = ! $invoice;
+        $initialPaidAmount = max(0, (float) ($attributes['paid_amount'] ?? 0));
+
         $payload = [
             ...Arr::only($attributes, ['title', 'description', 'amount', 'paid_amount', 'status', 'payment_method', 'notes']),
             'institution_id' => $this->nullIfBlank($attributes['institution_id'] ?? null),
@@ -35,12 +41,104 @@ class AdministrationService
 
         if (! $invoice) {
             $payload['created_by'] = Auth::id();
+            $payload['paid_amount'] = 0;
         }
 
         $invoice ??= new AdministrationInvoice;
         $invoice->fill($payload)->save();
 
+        if ($isCreating && $initialPaidAmount > 0) {
+            $this->recordInvoicePayment($invoice, [
+                'amount' => $initialPaidAmount,
+                'payment_method' => $attributes['payment_method'] ?? null,
+                'paid_at' => $attributes['paid_at'] ?? now(),
+                'notes' => $attributes['notes'] ?? null,
+            ]);
+        }
+
         return $invoice->fresh(['institution', 'student']);
+    }
+
+    public function recordInvoicePayment(AdministrationInvoice $invoice, array $attributes): AdministrationInvoicePayment
+    {
+        $paymentAmount = (float) ($attributes['amount'] ?? 0);
+
+        if ($paymentAmount <= 0) {
+            throw ValidationException::withMessages([
+                'paymentForm.paid_amount' => 'Nominal pembayaran harus lebih dari 0.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($invoice, $attributes, $paymentAmount): AdministrationInvoicePayment {
+            $invoice = AdministrationInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $invoiceAmount = (float) $invoice->amount;
+            $currentPaidAmount = (float) $invoice->paid_amount;
+            $remainingAmount = max(0, $invoiceAmount - $currentPaidAmount);
+
+            if ($invoiceAmount > 0 && $paymentAmount > $remainingAmount) {
+                throw ValidationException::withMessages([
+                    'paymentForm.paid_amount' => 'Nominal pembayaran tidak boleh melebihi sisa tagihan.',
+                ]);
+            }
+
+            $payment = $invoice->payments()->create([
+                'amount' => $paymentAmount,
+                'payment_method' => $this->nullIfBlank($attributes['payment_method'] ?? null),
+                'paid_at' => $this->nullIfBlank($attributes['paid_at'] ?? null) ?? now(),
+                'notes' => $this->nullIfBlank($attributes['notes'] ?? null),
+                'recorded_by' => Auth::id(),
+            ]);
+
+            $newPaidAmount = (float) $invoice->paid_amount + $paymentAmount;
+
+            $this->syncInvoicePaymentSummary($invoice, $newPaidAmount);
+            app(FinanceService::class)->recordAdministrationInvoicePayment($payment);
+
+            return $payment->fresh(['invoice.institution', 'invoice.student']);
+        });
+    }
+
+    public function voidInvoicePayment(AdministrationInvoicePayment $payment, string $reason): AdministrationInvoicePayment
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw ValidationException::withMessages([
+                'voidReason' => 'Alasan pembatalan wajib diisi.',
+            ]);
+        }
+
+        if ($payment->voided_at !== null) {
+            throw ValidationException::withMessages([
+                'voidReason' => 'Pembayaran ini sudah dibatalkan.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($payment, $reason): AdministrationInvoicePayment {
+            $payment = AdministrationInvoicePayment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            if ($payment->voided_at !== null) {
+                throw ValidationException::withMessages([
+                    'voidReason' => 'Pembayaran ini sudah dibatalkan.',
+                ]);
+            }
+
+            $invoice = AdministrationInvoice::query()->lockForUpdate()->findOrFail($payment->administration_invoice_id);
+
+            $payment->forceFill([
+                'voided_at' => now(),
+                'void_reason' => $reason,
+                'voided_by' => Auth::id(),
+            ])->save();
+
+            $this->syncInvoicePaymentSummary(
+                $invoice,
+                max(0, (float) $invoice->paid_amount - (float) $payment->amount)
+            );
+            app(FinanceService::class)->recordAdministrationInvoicePaymentVoid($payment);
+
+            return $payment->fresh(['invoice.institution', 'invoice.student', 'voider']);
+        });
     }
 
     /**
@@ -202,6 +300,46 @@ class AdministrationService
     protected function nullIfBlank(mixed $value): mixed
     {
         return blank($value) ? null : $value;
+    }
+
+    protected function syncInvoicePaymentSummary(AdministrationInvoice $invoice, float $paidAmount): void
+    {
+        $latestPayment = $invoice->payments()
+            ->active()
+            ->latest('paid_at')
+            ->latest()
+            ->first();
+
+        $invoice->forceFill([
+            'paid_amount' => $paidAmount,
+            'payment_method' => $latestPayment?->payment_method,
+            'paid_at' => $latestPayment?->paid_at,
+            'status' => $this->statusForPaidAmount($invoice, $paidAmount),
+            'updated_by' => Auth::id(),
+        ])->save();
+    }
+
+    protected function statusForPaidAmount(AdministrationInvoice $invoice, float $paidAmount): string
+    {
+        $invoiceAmount = (float) $invoice->amount;
+
+        if ($invoiceAmount > 0 && $paidAmount >= $invoiceAmount) {
+            return AdministrationStatus::Paid->value;
+        }
+
+        if ($paidAmount > 0) {
+            return AdministrationStatus::Partial->value;
+        }
+
+        $currentStatus = $invoice->status instanceof AdministrationStatus
+            ? $invoice->status->value
+            : (string) $invoice->status;
+
+        if (in_array($currentStatus, [AdministrationStatus::Paid->value, AdministrationStatus::Partial->value], true)) {
+            return AdministrationStatus::Published->value;
+        }
+
+        return $currentStatus ?: AdministrationStatus::Published->value;
     }
 
     /**

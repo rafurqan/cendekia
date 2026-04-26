@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Administration\InvoiceImportTemplateController;
 use App\Http\Controllers\Ppdb\PublicRegistrationController;
 use App\Http\Controllers\Ppdb\ShowPublicWebsiteController;
 use App\Models\StaffProfile;
@@ -13,6 +14,7 @@ Route::get('ppdb-site/{institution:code}', ShowPublicWebsiteController::class)
 Route::get('ppdb-site/{institution:code}/pendaftaran', [PublicRegistrationController::class, 'show'])
     ->name('ppdb.public.register');
 Route::post('ppdb-site/{institution:code}/pendaftaran', [PublicRegistrationController::class, 'store'])
+    ->middleware('throttle:ppdb-registration')
     ->name('ppdb.public.register.store');
 
 Route::middleware(['auth', 'active.user'])->group(function () {
@@ -47,6 +49,10 @@ Route::middleware(['auth', 'active.user'])->group(function () {
                 ->middleware('can:administration.invoices.manage')
                 ->name('invoices.create');
 
+            Route::get('invoices/template', InvoiceImportTemplateController::class)
+                ->middleware('can:administration.invoices.manage')
+                ->name('invoices.template');
+
             Route::view('invoices/payments', 'administration.invoices-payments')
                 ->middleware('can:administration.invoices.view')
                 ->name('invoices.payments');
@@ -79,6 +85,14 @@ Route::middleware(['auth', 'active.user'])->group(function () {
                 ->middleware('can:administration.guest-books.view')
                 ->name('guest-books.index');
         });
+
+    Route::view('finance', 'finance.index')
+        ->middleware('can:finance.view')
+        ->name('finance.index');
+
+    Route::view('finance/transactions', 'finance.transactions')
+        ->middleware('can:finance.view')
+        ->name('finance.transactions.index');
 
     Route::view('users', 'users.index')
         ->middleware('can:users.view')

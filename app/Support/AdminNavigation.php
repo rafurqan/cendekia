@@ -165,8 +165,18 @@ class AdminNavigation
                 'icon' => 'finance',
                 'summary' => 'Tagihan, transaksi, dan kas sekolah.',
                 'features' => [
-                    ['label' => 'Tagihan', 'route' => null, 'built' => false],
-                    ['label' => 'Transaksi', 'route' => null, 'built' => false],
+                    [
+                        'label' => 'Ringkasan',
+                        'route' => 'finance.index',
+                        'permission' => PermissionName::FinanceView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Transaksi',
+                        'route' => 'finance.transactions.index',
+                        'permission' => PermissionName::FinanceView->value,
+                        'built' => true,
+                    ],
                     ['label' => 'Tabungan', 'route' => null, 'built' => false],
                 ],
             ],

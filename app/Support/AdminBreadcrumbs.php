@@ -37,6 +37,8 @@ class AdminBreadcrumbs
             'administration.donations.index' => self::administrationTrail('Donasi'),
             'administration.whatsapp.index' => self::administrationTrail('Whatsapp'),
             'administration.guest-books.index' => self::administrationTrail('Buku Tamu'),
+            'finance.index' => self::moduleTrail('Keuangan', 'Ringkasan'),
+            'finance.transactions.index' => self::moduleTrail('Keuangan', 'Transaksi'),
             'students.index' => self::moduleTrail('Anggota', 'Siswa'),
             'students.create' => [
                 ...self::moduleTrail('Anggota', 'Siswa', route('students.index', absolute: false)),

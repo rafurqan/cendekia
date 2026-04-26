@@ -4,19 +4,24 @@ namespace App\Services;
 
 use App\Enums\Gender;
 use App\Enums\UserStatus;
+use App\Events\ActivityOccurred;
 use App\Models\Classroom;
+use App\Models\EducationLevel;
 use App\Models\GradeLevel;
 use App\Models\Major;
 use App\Models\MemberCard;
 use App\Models\Occupation;
 use App\Models\PpdbRegistration;
+use App\Models\PpdbRegistrationPayment;
 use App\Models\PpdbWebSetting;
 use App\Models\Student;
+use App\Support\Ppdb\PpdbFormOptionCatalog;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -70,6 +75,7 @@ class PpdbRegistrationService
     public function buildPublicForm(PpdbWebSetting $setting): array
     {
         $sections = collect()
+            ->push($this->submitterSection())
             ->push($this->coreSection())
             ->merge($this->standardSections($setting))
             ->merge($this->customSections($setting))
@@ -129,7 +135,7 @@ class PpdbRegistrationService
 
             $paymentSnapshot = $this->paymentSnapshotForSubmission($setting, $submittedData);
 
-            return PpdbRegistration::query()->create([
+            $registration = PpdbRegistration::query()->create([
                 'institution_id' => $setting->institution_id,
                 'ppdb_web_setting_id' => $setting->id,
                 'academic_year_id' => $setting->academic_year_id,
@@ -149,6 +155,25 @@ class PpdbRegistrationService
                 ],
                 'submitted_at' => now(),
             ]);
+
+            event(new ActivityOccurred(
+                eventName: 'ppdb.registrations.submitted',
+                category: 'members',
+                description: 'Pendaftaran PPDB publik dikirim.',
+                subject: $registration,
+                changes: [
+                    'status' => $registration->status,
+                    'payment_status' => $registration->payment_status,
+                    'payment_amount' => $registration->payment_amount,
+                ],
+                context: [
+                    'institution_id' => $registration->institution_id,
+                    'academic_year_id' => $registration->academic_year_id,
+                    'registration_number' => $registration->registration_number,
+                ],
+            ));
+
+            return $registration;
         });
     }
 
@@ -213,23 +238,162 @@ class PpdbRegistrationService
         ];
     }
 
-    public function markPayment(PpdbRegistration $registration, string $paymentStatus, int $paidAmount): PpdbRegistration
+    public function recordPayment(PpdbRegistration $registration, array $attributes): PpdbRegistrationPayment
     {
-        Validator::make([
-            'payment_status' => $paymentStatus,
-            'paid_amount' => $paidAmount,
-        ], [
-            'payment_status' => ['required', 'string', Rule::in(array_keys($this->paymentStatusOptions()))],
-            'paid_amount' => ['required', 'integer', 'min:0'],
+        $validated = Validator::make($attributes, [
+            'amount' => ['required', 'integer', 'min:1'],
+            'payment_method' => ['nullable', 'string', 'max:100'],
+            'paid_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ], attributes: [
+            'amount' => 'nominal pembayaran',
+            'payment_method' => 'metode pembayaran',
+            'paid_at' => 'tanggal pembayaran',
+            'notes' => 'catatan pembayaran',
         ])->validate();
+
+        return DB::transaction(function () use ($registration, $validated): PpdbRegistrationPayment {
+            $registration = PpdbRegistration::query()->lockForUpdate()->findOrFail($registration->id);
+            $billingAmount = (int) $registration->payment_amount;
+
+            if ($billingAmount <= 0) {
+                throw ValidationException::withMessages([
+                    'paymentForm.amount' => 'Pendaftaran ini tidak memiliki tagihan PPDB.',
+                ]);
+            }
+
+            $currentPaidAmount = (int) $registration->activePayments()->sum('amount');
+            $remainingAmount = max(0, $billingAmount - $currentPaidAmount);
+            $paymentAmount = (int) $validated['amount'];
+
+            if ($paymentAmount > $remainingAmount) {
+                throw ValidationException::withMessages([
+                    'paymentForm.amount' => 'Nominal pembayaran tidak boleh melebihi sisa tagihan.',
+                ]);
+            }
+
+            $payment = $registration->payments()->create([
+                'receipt_number' => $this->generateReceiptNumber(),
+                'amount' => $paymentAmount,
+                'payment_method' => $this->nullIfBlank($validated['payment_method'] ?? null),
+                'paid_at' => $this->nullIfBlank($validated['paid_at'] ?? null) ?? now(),
+                'notes' => $this->nullIfBlank($validated['notes'] ?? null),
+                'recorded_by' => Auth::id(),
+            ]);
+
+            $this->syncPaymentSummary($registration);
+            app(FinanceService::class)->recordPpdbRegistrationPayment($payment);
+
+            event(new ActivityOccurred(
+                eventName: 'ppdb.registration-payments.recorded',
+                category: 'members',
+                description: 'Pembayaran PPDB dicatat.',
+                actor: Auth::user(),
+                subject: $payment,
+                changes: [
+                    'amount' => $payment->amount,
+                    'payment_method' => $payment->payment_method,
+                    'paid_at' => $payment->paid_at?->toDateTimeString(),
+                ],
+                context: [
+                    'registration_id' => $registration->id,
+                    'registration_number' => $registration->registration_number,
+                    'institution_id' => $registration->institution_id,
+                ],
+            ));
+
+            return $payment->fresh(['registration.institution', 'recorder']);
+        });
+    }
+
+    public function voidPayment(PpdbRegistrationPayment $payment, string $reason): PpdbRegistrationPayment
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw ValidationException::withMessages([
+                'voidReason' => 'Alasan pembatalan wajib diisi.',
+            ]);
+        }
+
+        if ($payment->voided_at !== null) {
+            throw ValidationException::withMessages([
+                'voidReason' => 'Pembayaran ini sudah dibatalkan.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($payment, $reason): PpdbRegistrationPayment {
+            $payment = PpdbRegistrationPayment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            if ($payment->voided_at !== null) {
+                throw ValidationException::withMessages([
+                    'voidReason' => 'Pembayaran ini sudah dibatalkan.',
+                ]);
+            }
+
+            $registration = PpdbRegistration::query()->lockForUpdate()->findOrFail($payment->ppdb_registration_id);
+
+            $payment->forceFill([
+                'voided_at' => now(),
+                'void_reason' => $reason,
+                'voided_by' => Auth::id(),
+            ])->save();
+
+            $this->syncPaymentSummary($registration);
+            app(FinanceService::class)->recordPpdbRegistrationPaymentVoid($payment);
+
+            event(new ActivityOccurred(
+                eventName: 'ppdb.registration-payments.voided',
+                category: 'members',
+                description: 'Pembayaran PPDB dibatalkan.',
+                actor: Auth::user(),
+                subject: $payment,
+                changes: [
+                    'voided_at' => $payment->voided_at?->toDateTimeString(),
+                    'void_reason' => $payment->void_reason,
+                ],
+                context: [
+                    'registration_id' => $registration->id,
+                    'registration_number' => $registration->registration_number,
+                    'institution_id' => $registration->institution_id,
+                ],
+            ));
+
+            return $payment->fresh(['registration.institution', 'recorder', 'voider']);
+        });
+    }
+
+    public function syncPaymentSummary(PpdbRegistration $registration): PpdbRegistration
+    {
+        $registration = PpdbRegistration::query()->lockForUpdate()->findOrFail($registration->id);
+        $billingAmount = (int) $registration->payment_amount;
+
+        if ($billingAmount <= 0) {
+            $registration->forceFill([
+                'payment_status' => 'free',
+                'paid_amount' => 0,
+                'paid_at' => null,
+            ])->save();
+
+            return $registration->fresh(['institution', 'academicYear', 'student.memberCard', 'payments']);
+        }
+
+        $paidAmount = (int) $registration->activePayments()->sum('amount');
+        $latestPaidAt = $registration->activePayments()->max('paid_at');
+
+        $paymentStatus = match (true) {
+            $paidAmount <= 0 => 'unpaid',
+            $paidAmount >= $billingAmount => 'paid',
+            default => 'partial',
+        };
 
         $registration->forceFill([
             'payment_status' => $paymentStatus,
-            'paid_amount' => $paymentStatus === 'free' ? 0 : $paidAmount,
-            'paid_at' => in_array($paymentStatus, ['paid', 'free'], true) ? now() : null,
+            'paid_amount' => min($paidAmount, $billingAmount),
+            'paid_at' => $paymentStatus === 'paid' ? $latestPaidAt : null,
         ])->save();
 
-        return $registration->fresh(['institution', 'academicYear', 'student.memberCard']);
+        return $registration->fresh(['institution', 'academicYear', 'student.memberCard', 'payments']);
     }
 
     public function convertToStudent(PpdbRegistration $registration, ?string $cardNumber = null): PpdbRegistration
@@ -263,7 +427,26 @@ class PpdbRegistrationService
                 'status' => 'accepted',
             ])->save();
 
-            return $registration->fresh(['student.memberCard', 'converter']);
+            $freshRegistration = $registration->fresh(['student.memberCard', 'converter']);
+
+            event(new ActivityOccurred(
+                eventName: 'ppdb.registrations.converted-to-student',
+                category: 'members',
+                description: 'Pendaftar PPDB dikonversi menjadi siswa aktif.',
+                actor: Auth::user(),
+                subject: $freshRegistration,
+                changes: [
+                    'student_id' => $student->id,
+                    'status' => $freshRegistration->status,
+                    'converted_at' => $freshRegistration->converted_at?->toDateTimeString(),
+                ],
+                context: [
+                    'institution_id' => $freshRegistration->institution_id,
+                    'registration_number' => $freshRegistration->registration_number,
+                ],
+            ));
+
+            return $freshRegistration;
         });
     }
 
@@ -275,6 +458,8 @@ class PpdbRegistrationService
      */
     protected function validateSubmission(array $fields, array $values, array $uploads): array
     {
+        $values = $this->normalizeMoneyValuesBeforeValidation($fields, $values);
+
         $rules = [];
         $attributes = [];
 
@@ -286,6 +471,7 @@ class PpdbRegistrationService
                 $rules['uploads.'.$key] = array_filter([
                     $field['required'] ? 'required' : 'nullable',
                     'file',
+                    'mimes:pdf,jpg,jpeg,png,webp',
                     'max:10240',
                 ]);
 
@@ -293,7 +479,7 @@ class PpdbRegistrationService
             }
 
             $rules['values.'.$key] = array_merge(
-                [$field['required'] ? 'required' : 'nullable'],
+                [$this->requiredRuleForField($field, $values)],
                 $this->validationRulesForField($field),
             );
         }
@@ -324,6 +510,8 @@ class PpdbRegistrationService
             'email' => ['string', 'email', 'max:255'],
             'date' => ['date'],
             'number' => ['numeric'],
+            'money' => ['integer', 'min:0'],
+            'region_select' => ['string', 'max:100'],
             'select' => [
                 'string',
                 Rule::in(collect($field['options'] ?? [])->pluck('value')->filter()->all()),
@@ -331,6 +519,23 @@ class PpdbRegistrationService
             'textarea' => ['string', 'max:3000'],
             default => ['string', 'max:255'],
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @param  array<string, mixed>  $values
+     */
+    protected function requiredRuleForField(array $field, array $values): ValidationRule|string
+    {
+        $requiredWhen = $field['required_when'] ?? null;
+
+        if (is_array($requiredWhen)) {
+            return Rule::requiredIf(
+                (string) ($values[(string) ($requiredWhen['field'] ?? '')] ?? '') === (string) ($requiredWhen['value'] ?? ''),
+            );
+        }
+
+        return $field['required'] ? 'required' : 'nullable';
     }
 
     /**
@@ -350,6 +555,10 @@ class PpdbRegistrationService
                 'value' => (string) $value,
                 'label' => $option['label'] ?? (string) $value,
             ];
+        }
+
+        if ($field['input_type'] === 'money') {
+            return $this->normalizeMoneyValue($value);
         }
 
         return $value;
@@ -387,6 +596,16 @@ class PpdbRegistrationService
         return 'PPDB-'.$year.'-'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
 
+    protected function generateReceiptNumber(): string
+    {
+        return 'PPDB-PAY-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
+    }
+
+    protected function nullIfBlank(mixed $value): mixed
+    {
+        return blank($value) ? null : $value;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -394,8 +613,8 @@ class PpdbRegistrationService
     {
         return [
             'id' => 'data-pokok',
-            'title' => 'Data Pokok Pendaftar',
-            'description' => 'Data dasar calon siswa yang selalu diminta pada pendaftaran PPDB.',
+            'title' => 'Data Diri Calon Siswa',
+            'description' => 'Lengkapi identitas calon siswa sesuai dokumen resmi.',
             'fields' => [
                 $this->field('full_name', 'Nama Lengkap', 'text', true),
                 $this->field('birth_place', 'Tempat Lahir', 'text', true),
@@ -408,6 +627,59 @@ class PpdbRegistrationService
                 ]),
                 $this->field('phone', 'No HP', 'text', true),
                 $this->field('address', 'Alamat', 'textarea', true),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function submitterSection(): array
+    {
+        $guardianRequired = [
+            'field' => 'filled_by',
+            'value' => 'guardian',
+        ];
+
+        return [
+            'id' => 'data-pengisi',
+            'title' => 'Pengisi Formulir',
+            'description' => 'Tentukan pihak yang mengisi formulir. Data kontak pengisi diperlukan jika pendaftaran diwakilkan oleh orang tua atau wali.',
+            'fields' => [
+                $this->field('filled_by', 'Formulir ini diisi oleh', 'select', true, [
+                    'options' => [
+                        ['value' => 'self', 'label' => 'Calon siswa sendiri'],
+                        ['value' => 'guardian', 'label' => 'Orang tua atau wali'],
+                    ],
+                ]),
+                $this->field('submitter_name', 'Nama Pengisi', 'text', false, [
+                    'required_when' => $guardianRequired,
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_phone', 'Nomor HP Pengisi', 'text', false, [
+                    'required_when' => $guardianRequired,
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_address', 'Alamat Pengisi', 'textarea', false, [
+                    'required_when' => $guardianRequired,
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_province', 'Provinsi', 'region_select', false, [
+                    'region_level' => 'province',
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_regency', 'Kabupaten/Kota', 'region_select', false, [
+                    'region_level' => 'regency',
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_district', 'Kecamatan', 'region_select', false, [
+                    'region_level' => 'district',
+                    'visibility_when' => $guardianRequired,
+                ]),
+                $this->field('submitter_village', 'Kelurahan/Desa', 'region_select', false, [
+                    'region_level' => 'village',
+                    'visibility_when' => $guardianRequired,
+                ]),
             ],
         ];
     }
@@ -428,7 +700,7 @@ class PpdbRegistrationService
                 return [
                     'id' => $section['id'],
                     'title' => $section['title'],
-                    'description' => $section['description'] ?? null,
+                    'description' => $this->publicSectionDescription((string) $section['id'], (string) ($section['description'] ?? '')),
                     'fields' => $fields,
                 ];
             })
@@ -449,7 +721,7 @@ class PpdbRegistrationService
                 return [
                     'id' => 'custom-'.Str::slug($category),
                     'title' => $category,
-                    'description' => 'Field tambahan yang disiapkan khusus untuk kebutuhan instansi.',
+                    'description' => 'Lengkapi informasi tambahan yang diminta oleh panitia PPDB.',
                     'fields' => $fields
                         ->map(fn (array $field): array => $this->mapCustomField($field))
                         ->values()
@@ -469,7 +741,30 @@ class PpdbRegistrationService
     {
         $key = (string) $field['key'];
         $inputType = match ($key) {
-            'jurusan', 'jalur-penerimaan', 'sistem-pendidikan' => 'select',
+            'jurusan',
+            'jalur-penerimaan',
+            'sistem-pendidikan',
+            'moda-transportasi',
+            'kewarganegaraan',
+            'agama',
+            'status-orang-tua',
+            'bahasa-keseharian',
+            'status-tinggal',
+            'disabilitas',
+            'tes-buta-warna',
+            'golongan-darah',
+            'pendidikan-ayah',
+            'pekerjaan-ayah',
+            'status-pernikahan-ayah',
+            'agama-ayah',
+            'kewarganegaraan-ayah',
+            'pendidikan-ibu',
+            'pekerjaan-ibu',
+            'status-pernikahan-ibu',
+            'agama-ibu',
+            'kewarganegaraan-ibu' => 'select',
+            'penghasilan-orang-tua' => 'money',
+            'jumlah-saudara', 'jarak-ke-sekolah', 'tinggi-badan', 'berat-badan' => 'number',
             'email' => 'email',
             'pas-foto', 'kartu-keluarga', 'ijazah-keterangan-lulus' => 'file',
             'riwayat-kesehatan', 'address' => 'textarea',
@@ -480,6 +775,18 @@ class PpdbRegistrationService
             'jurusan' => $this->majorOptions(),
             'jalur-penerimaan' => $this->admissionPathOptions($setting),
             'sistem-pendidikan' => $this->educationProgramOptions($setting),
+            'moda-transportasi' => PpdbFormOptionCatalog::transportationModes(),
+            'kewarganegaraan', 'kewarganegaraan-ayah', 'kewarganegaraan-ibu' => PpdbFormOptionCatalog::nationalities(),
+            'agama', 'agama-ayah', 'agama-ibu' => PpdbFormOptionCatalog::religions(),
+            'status-orang-tua' => PpdbFormOptionCatalog::parentStatuses(),
+            'bahasa-keseharian' => PpdbFormOptionCatalog::dailyLanguages(),
+            'status-tinggal' => PpdbFormOptionCatalog::livingStatuses(),
+            'disabilitas' => PpdbFormOptionCatalog::disabilities(),
+            'tes-buta-warna' => PpdbFormOptionCatalog::colorBlindStatuses(),
+            'golongan-darah' => PpdbFormOptionCatalog::bloodTypes(),
+            'pendidikan-ayah', 'pendidikan-ibu' => $this->educationLevelOptions(),
+            'pekerjaan-ayah', 'pekerjaan-ibu' => $this->occupationOptions(),
+            'status-pernikahan-ayah', 'status-pernikahan-ibu' => PpdbFormOptionCatalog::parentMaritalStatuses(),
             default => [],
         };
 
@@ -505,6 +812,7 @@ class PpdbRegistrationService
         $inputType = match ((string) ($field['input_type'] ?? 'Teks')) {
             'Paragraf' => 'textarea',
             'Angka' => 'number',
+            'Uang' => 'money',
             'Tanggal' => 'date',
             'File' => 'file',
             'Pilihan' => 'select',
@@ -580,6 +888,40 @@ class PpdbRegistrationService
     }
 
     /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    protected function educationLevelOptions(): array
+    {
+        return EducationLevel::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (EducationLevel $educationLevel): array => [
+                'value' => $educationLevel->id,
+                'label' => $educationLevel->name,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    protected function occupationOptions(): array
+    {
+        return Occupation::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Occupation $occupation): array => [
+                'value' => $occupation->id,
+                'label' => $occupation->name,
+            ])
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
      */
@@ -596,7 +938,21 @@ class PpdbRegistrationService
             'input_type' => $inputType,
             'required' => $required,
             'options' => [],
+            'required_when' => null,
+            'visibility_when' => null,
         ], $extra);
+    }
+
+    protected function publicSectionDescription(string $sectionId, string $fallback): string
+    {
+        return match ($sectionId) {
+            'form-data-pendidikan' => 'Pilih tujuan pendaftaran dan program pendidikan yang sesuai.',
+            'form-data-diri' => 'Lengkapi data tambahan calon siswa sesuai kondisi saat ini.',
+            'form-kesehatan' => 'Isi informasi kesehatan agar sekolah dapat menyiapkan layanan yang tepat.',
+            'form-orang-tua' => 'Lengkapi data orang tua atau wali yang dapat dihubungi panitia.',
+            'form-dokumen' => 'Unggah dokumen yang diminta dalam format yang jelas dan mudah dibaca.',
+            default => $fallback,
+        };
     }
 
     /**
@@ -636,11 +992,11 @@ class PpdbRegistrationService
             'father_name' => data_get($submitted, 'nama-ayah'),
             'father_identity_number' => data_get($submitted, 'nik-ayah'),
             'father_phone' => data_get($submitted, 'hp-ayah'),
-            'father_occupation_id' => $this->occupationIdFromText(data_get($submitted, 'pekerjaan-ayah')),
+            'father_occupation_id' => $this->occupationIdFromSubmittedValue(data_get($submitted, 'pekerjaan-ayah')),
             'mother_name' => data_get($submitted, 'nama-ibu'),
             'mother_identity_number' => data_get($submitted, 'nik-ibu'),
             'mother_phone' => data_get($submitted, 'hp-ibu'),
-            'mother_occupation_id' => $this->occupationIdFromText(data_get($submitted, 'pekerjaan-ibu')),
+            'mother_occupation_id' => $this->occupationIdFromSubmittedValue(data_get($submitted, 'pekerjaan-ibu')),
             'tag_ids' => [],
         ];
     }
@@ -660,17 +1016,57 @@ class PpdbRegistrationService
             ->value('id');
     }
 
-    protected function occupationIdFromText(mixed $value): ?string
+    protected function occupationIdFromSubmittedValue(mixed $value): ?string
     {
         if (blank($value)) {
             return null;
         }
 
-        $text = Str::lower(trim((string) $value));
+        $id = is_array($value) ? data_get($value, 'value') : $value;
+
+        if (filled($id) && Occupation::query()->whereKey((string) $id)->exists()) {
+            return (string) $id;
+        }
+
+        $label = is_array($value) ? data_get($value, 'label') : $value;
+        $text = Str::lower(trim((string) $label));
 
         return Occupation::query()
             ->get(['id', 'name'])
             ->first(fn ($occupation): bool => Str::contains($text, Str::lower($occupation->name)) || Str::contains(Str::lower($occupation->name), $text))?->id;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    protected function normalizeMoneyValuesBeforeValidation(array $fields, array $values): array
+    {
+        foreach ($fields as $field) {
+            if (($field['input_type'] ?? null) !== 'money') {
+                continue;
+            }
+
+            $key = (string) $field['key'];
+
+            if (array_key_exists($key, $values)) {
+                $values[$key] = $this->normalizeMoneyValue($values[$key]);
+            }
+        }
+
+        return $values;
+    }
+
+    protected function normalizeMoneyValue(mixed $value): ?int
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', (string) $value);
+
+        return $digits === '' ? null : (int) $digits;
     }
 
     protected function nextStudentNumber(string $field): string

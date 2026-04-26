@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsureActiveApiUser;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -21,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(AddSecurityHeaders::class);
+
         $middleware->alias([
             'active.api-user' => EnsureActiveApiUser::class,
             'active.user' => EnsureActiveUser::class,

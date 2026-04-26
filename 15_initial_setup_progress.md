@@ -2,7 +2,7 @@
 
 > **Phase:** Core foundation setup
 > **Status:** In progress
-> **Last Updated:** 2026-04-23
+> **Last Updated:** 2026-04-26
 
 ---
 
@@ -374,12 +374,14 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
     - nominal
     - minimum pembayaran
     - status pembayaran
-  - mendukung update status pembayaran (`Belum Dibayar`, `Dibayar Sebagian`, `Lunas`, `Gratis`)
+  - mendukung pencatatan pembayaran PPDB per transaksi pada tabel `ppdb_registration_payments`
+  - status pembayaran (`Belum Dibayar`, `Dibayar Sebagian`, `Lunas`, `Gratis`) sekarang dihitung dari pembayaran aktif
+  - histori pembayaran PPDB mendukung pembatalan/void dengan alasan tanpa menghapus baris transaksi
   - mendukung konversi pendaftar menjadi siswa aktif setelah status dan pembayaran lolos
   - konversi otomatis membentuk data `students` + `member_cards`
 - halaman publik website PPDB sekarang sudah punya jalur CTA ke form pendaftaran sesuai instansi aktif
 - halaman publik form pendaftaran sekarang menampilkan ringkasan biaya dari setting PPDB aktif
-- menu `Pembayaran PPDB` sekarang aktif menampilkan ringkasan payment status pendaftar terbaru
+- menu `Pembayaran PPDB` sekarang aktif untuk filter pendaftar, catat pembayaran, lihat histori, dan void pembayaran salah input
 
 ### 20. Lotus Reference & Anggota Completion Direction
 - referensi video/WebP dan dokumen Lotus/Skoola dari `/Users/User/Desktop/lotus` sudah diringkas di `21_lotus_reference_audit.md`
@@ -390,7 +392,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - website publik PPDB
   - formulir pendaftaran publik
   - Data Pendaftar admin
-- targeted gate Anggota + PPDB terakhir lulus `35 passed`, `234 assertions`
+- targeted gate PPDB + Finance + Security terakhir lulus `27 passed`, `196 assertions`; full suite terakhir lulus `124 passed`, `676 assertions`
 
 ---
 
@@ -409,7 +411,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - pengayaan dashboard per role setelah modul bisnis mulai dibangun
 
 ### Anggota dan PPDB lanjutan
-- pembayaran PPDB sudah masuk baseline operasional sederhana (snapshot biaya + update status), tetapi belum finance-grade penuh
+- pembayaran PPDB sudah masuk baseline operasional dengan ledger historis, void, dan sinkronisasi jurnal Finance; area yang belum final adalah kwitansi cetak/export, approval pembayaran, payment gateway, dan rekonsiliasi bank
 - daftar ulang/konversi pendaftar menjadi siswa aktif sudah mulai aktif dari `Data Pendaftar` (masih bisa diperkaya untuk workflow lanjutan)
 - alumni dan pengkinian data belum masuk scope selesai fase ini
 
@@ -464,6 +466,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - Buku Tamu
 - tabel domain Administrasi sudah tersedia:
   - `administration_invoices`
+  - `administration_invoice_payments`
   - `inventory_categories`
   - `inventory_items`
   - `inventory_movements`
@@ -478,7 +481,131 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - blueprint implementasi aktif ada di `24_administrasi_module_blueprint.md`
 - halaman `Tagihan` sekarang punya filter cepat, rekap nominal terkumpul/sisa, dan form catat pembayaran cepat
 - menu `Tagihan` sudah dipecah menjadi Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
-- `Buat/Import Tagihan` sudah mendukung input CSV, preview validasi per baris, dan import massal baris valid
+- `Buat/Import Tagihan` sudah mendukung input CSV manual, upload file CSV, template unduhan, preview validasi per baris, dan import massal baris valid
+- pembayaran Tagihan sekarang punya ledger historis per transaksi pada `administration_invoice_payments`, sehingga pembayaran bertahap/cicilan tercatat tanpa hanya menimpa agregat `paid_amount`
+- ledger pembayaran Tagihan sekarang mendukung pembatalan/void dengan alasan, waktu void, dan user pembatal; baris pembayaran tidak dihapus agar histori audit tetap terbaca
+- halaman `Laporan Pembayaran` sekarang menampilkan transaksi aktif dan dibatalkan, nominal aktif, serta aksi `Batalkan` untuk user dengan permission manage
 - subhalaman Tagihan sudah memiliki Livewire component, route, breadcrumb, dan submenu sidebar masing-masing
 - breadcrumb admin khusus untuk semua halaman Administrasi sudah tersedia
 
+### 29. Finance Transaction Foundation
+- modul `Keuangan` sekarang punya entry `Ringkasan` dan `Transaksi`
+- route `finance.index` tersedia dan dilindungi permission `finance.view`
+- route `finance.transactions.index` tersedia dan dilindungi permission `finance.view`
+- aksi pencatatan transaksi keuangan dilindungi permission `finance.manage`
+- tabel fondasi Keuangan sekarang tersedia:
+  - `finance_accounts`
+  - `finance_journal_entries`
+  - `finance_journal_lines`
+- `FinanceFoundationSeeder` menyiapkan akun default per instansi aktif:
+  - kas operasional
+  - pendapatan administrasi
+  - pendapatan PPDB
+  - beban operasional
+- halaman `Transaksi Keuangan` sekarang mendukung input pemasukan dan pengeluaran kas manual dengan jurnal debit/kredit
+- halaman `Ringkasan Keuangan` membaca data dari sumber operasional yang sudah ada:
+  - saldo kas dan jurnal keuangan
+  - tagihan administrasi
+  - ledger pembayaran tagihan administrasi
+  - donasi aktif
+  - rekap per instansi
+- pembayaran tagihan administrasi otomatis membuat jurnal pemasukan: debit kas dan kredit pendapatan administrasi
+- void pembayaran tagihan administrasi otomatis membuat jurnal koreksi pembalik: debit pendapatan dan kredit kas
+- pembayaran PPDB otomatis membuat jurnal pemasukan: debit kas dan kredit pendapatan PPDB
+- void pembayaran PPDB otomatis membuat jurnal koreksi pembalik: debit pendapatan PPDB dan kredit kas
+- pembayaran yang sudah dibatalkan/void tidak dihitung sebagai pembayaran aktif pada ringkasan keuangan, tetapi koreksinya tetap tercatat di jurnal
+- belum ada approval multi-level, rekonsiliasi bank, export finance-grade, atau closing period; area tersebut tetap menunggu keputusan modul Keuangan final
+
+### 30. PPDB Payment Ledger & Finance Sync
+- tabel `ppdb_registration_payments` sekarang tersedia untuk menyimpan pembayaran PPDB per transaksi
+- setiap pembayaran memiliki `receipt_number`, nominal, metode, tanggal bayar, catatan, pencatat, dan metadata void
+- halaman `PPDB > Pembayaran PPDB` sekarang memakai Livewire component `Ppdb\PaymentsIndex`
+- halaman `Pembayaran PPDB` mendukung:
+  - search pendaftar
+  - filter instansi
+  - filter tahun ajaran
+  - filter status pembayaran
+  - ringkasan total tagihan, sudah dibayar, sisa tagihan, dan jumlah lunas/belum lunas
+  - form catat pembayaran per pendaftar
+  - histori pembayaran aktif maupun void
+  - pembatalan pembayaran dengan alasan
+- panel detail `Data Pendaftar` juga memakai alur catat pembayaran yang sama agar tidak ada jalur update status bayar yang melewati ledger
+- `PpdbRegistrationService` sekarang menjadi source of truth untuk:
+  - `recordPayment`
+  - `voidPayment`
+  - `syncPaymentSummary`
+- pembayaran PPDB aktif otomatis membuat jurnal Finance dengan source `PpdbRegistrationPayment`
+- void pembayaran PPDB otomatis membuat jurnal pembalik dan mengoreksi saldo kas
+
+### 31. PPDB Public Security & Audit Hardening
+- route publik PPDB sekarang menolak akses untuk instansi nonaktif:
+  - `/ppdb-site/{institution:code}`
+  - `/ppdb-site/{institution:code}/pendaftaran`
+  - `POST /ppdb-site/{institution:code}/pendaftaran`
+- submit form PPDB publik sekarang memakai named rate limiter `ppdb-registration`
+  - batas per menit per IP + instansi
+  - batas per jam per IP + instansi
+- form pendaftaran publik sekarang punya honeypot tersembunyi untuk menolak submit bot sederhana
+- upload file pada form PPDB publik sekarang dibatasi ke tipe aman:
+  - `pdf`
+  - `jpg`
+  - `jpeg`
+  - `png`
+  - `webp`
+- perubahan penting PPDB sekarang masuk audit log:
+  - submit pendaftaran publik
+  - update workflow/status pendaftar
+  - catat pembayaran PPDB
+  - void pembayaran PPDB
+  - konversi pendaftar menjadi siswa
+- route/view PPDB admin tetap bisa dibuka oleh permission `ppdb.view`, sedangkan aksi mutasi tetap dilindungi `ppdb.update`
+- jalur lama update status pembayaran langsung tanpa ledger dihapus dari service agar pembayaran PPDB selalu melewati `ppdb_registration_payments`
+
+### 32. Global Security Headers Baseline
+- middleware global `AddSecurityHeaders` sekarang menambahkan header defensif untuk semua response aplikasi:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: SAMEORIGIN`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Strict-Transport-Security` hanya dikirim pada request HTTPS agar development HTTP lokal tidak salah state
+- CSP belum dipaksakan karena perlu audit khusus terhadap Livewire, Vite, inline style/script, dan asset upload sebelum dibuat enforcing
+
+### 33. PPDB Public Form Master Options & Money Input
+- field standar form pendaftaran publik PPDB sekarang tidak lagi semuanya jatuh ke input teks bebas
+- field yang sudah punya sumber master aktif sekarang dirender sebagai dropdown:
+  - `Jurusan` dari master `majors`
+  - `Jalur Penerimaan`, `Sistem Pendidikan`, dan `Jenis Tagihan` dari setting `Program Khusus`
+  - `Pendidikan Ayah/Ibu` dari master `education_levels`
+  - `Pekerjaan Ayah/Ibu` dari master `occupations`
+- field referensi umum yang belum punya tabel tersendiri sekarang memakai katalog opsi PPDB terpusat:
+  - kewarganegaraan
+  - agama
+  - status orang tua
+  - bahasa keseharian
+  - status tinggal
+  - moda transportasi
+  - disabilitas
+  - tes buta warna
+  - golongan darah
+  - status pernikahan orang tua
+- `Penghasilan Orang Tua` sekarang memakai tipe internal `money`
+- `Formulir Kustom` sekarang mendukung jenis input `Uang`
+- input uang pada form publik tampil sebagai format Rupiah saat diketik, tetapi disimpan sebagai angka pada `ppdb_registrations.submitted_data`
+- detail `Data Pendaftar` menampilkan nilai `money` kembali sebagai Rupiah agar admin tidak membaca angka mentah
+- konversi PPDB ke siswa sekarang membaca pekerjaan orang tua dari pilihan master jika tersimpan sebagai value/label dropdown
+
+### 34. PPDB Public Registration Wizard & Submitter Flow
+- form pendaftaran publik PPDB sekarang memakai wizard per section, bukan satu halaman panjang
+- bagian atas form menampilkan langkah aktif, total langkah, jumlah langkah yang sudah dilewati, dan daftar semua langkah
+- mode pengisian sekarang dipilih di langkah pertama:
+  - `Calon siswa sendiri` langsung lanjut ke data calon siswa
+  - `Orang tua atau wali` wajib mengisi data pengisi terlebih dahulu
+- data pengisi wali yang tersimpan:
+  - nama pengisi
+  - no HP pengisi
+  - alamat pengisi
+  - provinsi, kabupaten/kota, kecamatan, dan kelurahan/desa bila dipilih
+- dropdown wilayah memakai open API wilayah Indonesia dari endpoint publik Emsifa di sisi browser
+- jika API wilayah tidak tersedia, field alamat pengisi tetap menjadi fallback wajib untuk mode orang tua/wali
+- helper copy pada form publik sekarang diarahkan untuk pendaftar/panitia, bukan keterangan internal developer
+- no-JS fallback tetap aman: semua section tetap tampil dan tombol submit tetap tersedia

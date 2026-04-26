@@ -9,6 +9,7 @@ use App\Services\PpdbWebSettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class PublicRegistrationController extends Controller
 {
@@ -17,6 +18,8 @@ class PublicRegistrationController extends Controller
         PpdbWebSettingsService $settingsService,
         PpdbRegistrationService $registrationService,
     ): View {
+        abort_unless($institution->is_active, 404);
+
         $setting = $settingsService->forInstitution($institution);
         $form = $registrationService->buildPublicForm($setting);
 
@@ -35,6 +38,14 @@ class PublicRegistrationController extends Controller
         PpdbWebSettingsService $settingsService,
         PpdbRegistrationService $registrationService,
     ): RedirectResponse {
+        abort_unless($institution->is_active, 404);
+
+        if (filled($request->input('company_website'))) {
+            throw ValidationException::withMessages([
+                'registration' => 'Pendaftaran tidak dapat diproses.',
+            ]);
+        }
+
         $setting = $settingsService->forInstitution($institution);
 
         $registration = $registrationService->register(

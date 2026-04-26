@@ -11,12 +11,18 @@ use App\Services\AdministrationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 class InvoiceCreateIndex extends Component
 {
+    use WithFileUploads;
+
     public array $form = [];
 
     public string $importCsv = '';
+
+    public ?TemporaryUploadedFile $importFile = null;
 
     public array $importPreview = [];
 
@@ -88,6 +94,25 @@ class InvoiceCreateIndex extends Component
         session()->flash('import-status', 'Preview import berhasil dibuat.');
     }
 
+    public function previewImportFile(AdministrationService $service): void
+    {
+        Gate::authorize(PermissionName::AdministrationInvoicesManage->value);
+
+        $result = $service->previewInvoiceImport($this->uploadedCsvContent());
+
+        $this->importPreview = $result['rows'];
+        $this->importErrors = $result['errors'];
+        $this->importReadyCount = $result['ready_count'];
+
+        if ($this->importReadyCount === 0) {
+            session()->flash('import-status', 'Preview file selesai, tetapi belum ada baris yang siap diimpor.');
+
+            return;
+        }
+
+        session()->flash('import-status', 'Preview file import berhasil dibuat.');
+    }
+
     public function importCsv(AdministrationService $service): void
     {
         Gate::authorize(PermissionName::AdministrationInvoicesManage->value);
@@ -110,6 +135,26 @@ class InvoiceCreateIndex extends Component
 
         $this->importCsv = '';
         session()->flash('import-status', $result['imported_count'].' tagihan berhasil diimpor dari CSV.');
+    }
+
+    public function importUploadedCsv(AdministrationService $service): void
+    {
+        Gate::authorize(PermissionName::AdministrationInvoicesManage->value);
+
+        $result = $service->importInvoicesFromCsv($this->uploadedCsvContent());
+
+        $this->importPreview = $result['rows'];
+        $this->importErrors = $result['errors'];
+        $this->importReadyCount = $result['imported_count'];
+
+        if ($result['imported_count'] === 0) {
+            session()->flash('import-status', 'Tidak ada tagihan yang berhasil diimpor dari file. Periksa error pada preview.');
+
+            return;
+        }
+
+        $this->importFile = null;
+        session()->flash('import-status', $result['imported_count'].' tagihan berhasil diimpor dari file CSV.');
     }
 
     protected function resetManualForm(): void
@@ -135,5 +180,22 @@ class InvoiceCreateIndex extends Component
         $this->importPreview = [];
         $this->importErrors = [];
         $this->importReadyCount = 0;
+    }
+
+    protected function uploadedCsvContent(): string
+    {
+        $this->validate([
+            'importFile' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ], attributes: [
+            'importFile' => 'file CSV tagihan',
+        ]);
+
+        $path = $this->importFile?->getRealPath();
+
+        if (! $path) {
+            return '';
+        }
+
+        return (string) file_get_contents($path);
     }
 }

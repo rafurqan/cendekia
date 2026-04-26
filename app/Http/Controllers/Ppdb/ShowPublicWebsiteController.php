@@ -18,6 +18,8 @@ class ShowPublicWebsiteController extends Controller
         PpdbWebSettingsService $settingsService,
         PpdbAnalyticsService $analyticsService,
     ): View {
+        abort_unless($institution->is_active, 404);
+
         $setting = $settingsService->forInstitution($institution);
         $analyticsService->recordLandingVisit($setting, $request);
 

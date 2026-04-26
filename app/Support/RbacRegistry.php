@@ -44,6 +44,7 @@ class RbacRegistry
                 PermissionName::AdministrationDonationsView->value,
                 PermissionName::AdministrationWhatsappView->value,
                 PermissionName::AdministrationGuestBooksView->value,
+                PermissionName::FinanceView->value,
             ],
             RoleName::Teacher->value => [
                 PermissionName::DashboardView->value,

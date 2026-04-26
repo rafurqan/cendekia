@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             StaffMasterDataSeeder::class,
             TeacherMasterDataSeeder::class,
             StudentMasterDataSeeder::class,
+            FinanceFoundationSeeder::class,
             AdminUserSeeder::class,
             StaffDummySeeder::class,
             TeacherDummySeeder::class,

@@ -25,7 +25,7 @@
 ### 📌 Deskripsi
 Proses pendaftaran siswa baru dari publik (tanpa login) hingga menjadi siswa aktif di sistem.
 
-> **Catatan dokumentasi 2026-04-23:** Detail konsep PPDB sekarang dikunci bertahap terlebih dahulu sebelum implementasi final dilanjutkan. Untuk source pembahasan yang lebih baru, lihat [20_ppdb_concept_blueprint.md](20_ppdb_concept_blueprint.md). Area `Pengaturan Web` sudah mengikuti keputusan dokumentasi, sedangkan `Pembayaran PPDB` dan flow operasional lanjutan masih dibahas bertahap.
+> **Catatan dokumentasi 2026-04-26:** Detail konsep PPDB sekarang dikunci bertahap terlebih dahulu sebelum implementasi final dilanjutkan. Untuk source pembahasan yang lebih baru, lihat [20_ppdb_concept_blueprint.md](20_ppdb_concept_blueprint.md). Area `Pengaturan Web`, website publik, form pendaftaran, data pendaftar, dan pembayaran PPDB operasional dasar sudah mengikuti keputusan dokumentasi; payment gateway, approval, dan rekonsiliasi masih TBD.
 
 ### 🔄 Flow Utama
 

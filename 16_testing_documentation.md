@@ -1,7 +1,7 @@
 # 16 — Testing Documentation
 
 > **Focus:** Baseline testing untuk phase 1 core foundation
-> **Last Updated:** 2026-04-23
+> **Last Updated:** 2026-04-26
 
 ---
 
@@ -109,8 +109,23 @@ Dokumen ini menjelaskan bagaimana tahap awal setup diuji, apa yang sudah tervali
   - render halaman preview publik + tracking kunjungan
 - PPDB registration sekarang punya test:
   - render form publik berdasarkan setting instansi
+  - render wizard langkah pendaftaran publik beserta pilihan pengisi form
+  - submit mode orang tua/wali setelah mengisi data pengisi lebih dulu
+  - render dropdown wilayah provinsi sampai kelurahan/desa untuk data pengisi wali
+  - render field master seperti kewarganegaraan, agama, pendidikan orang tua, dan pekerjaan orang tua sebagai dropdown
+  - format uang publik sebagai Rupiah di UI tetapi tersimpan numeric
+  - route publik PPDB untuk instansi nonaktif mengembalikan 404
   - submit pendaftaran publik dan simpan hasilnya
+  - anti-spam honeypot menolak submit bot sederhana
+  - upload file publik menolak ekstensi tidak aman
+  - rate limiter membatasi submit form publik per instansi dan IP
   - tampilkan hasil submit di halaman admin `Data Pendaftar`
+  - buka halaman admin `Pembayaran PPDB`
+  - catat pembayaran PPDB dari halaman `Pembayaran PPDB`
+  - catat pembayaran PPDB dari detail `Data Pendaftar`
+  - void pembayaran PPDB dengan alasan
+  - sinkronisasi jurnal Finance untuk pembayaran PPDB dan jurnal pembalik saat void
+  - audit log untuk submit publik, update workflow, pembayaran, void, dan konversi siswa
 
 ---
 
@@ -217,9 +232,9 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - `php artisan list | grep rabbitmq` → command consumer email RabbitMQ terdaftar
 - `npm run build` → lulus setelah perubahan shell admin
 - `php artisan test tests/Feature/RabbitMq/RabbitMqEmailMessageHandlerTest.php` → `2 passed`
-- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `5 passed`, termasuk snapshot biaya dari setting dan konversi pendaftar menjadi siswa + kartu
+- `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `13 passed`, `117 assertions`, termasuk wizard form publik, mode pengisi orang tua/wali, dropdown wilayah, master dropdown, money input, snapshot biaya dari setting, halaman Pembayaran PPDB, ledger pembayaran, void pembayaran, jurnal finance, dan konversi pendaftar menjadi siswa + kartu
 - `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `6 passed`
-- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `8 passed`, `63 assertions`
+- `php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php` → `14 passed`, `112 assertions`
 - `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `35 passed`, `234 assertions`
 - `php artisan test tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Permissions/PermissionCatalogTest.php` → `37 passed`, `246 assertions`
 - `php artisan test tests/Feature/Auth/PasswordResetTest.php` → `4 passed`
@@ -227,6 +242,19 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - smoke consume RabbitMQ lokal dengan `mail.default=log` → lulus
 - `php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php` → `11 passed`, `90 assertions`
 - `php artisan test` → `95 passed`, `446 assertions`
+- `rtk proxy php artisan migrate` → migration `2026_04_26_013000_add_void_fields_to_administration_invoice_payments_table` lulus di PostgreSQL development database
+- `rtk ./vendor/bin/pint --test` → lulus setelah void ledger pembayaran
+- `rtk php artisan test tests/Feature/Administration/AdministrationModuleTest.php tests/Feature/Finance/FinanceOverviewTest.php` → `14 passed`, `90 assertions`
+- `rtk php artisan test` → `110 passed`, `563 assertions`
+- `rtk npm run build` → lulus setelah UI void pembayaran
+- `rtk php artisan migrate --force` → migration `2026_04_26_030000_create_ppdb_registration_payments_table` lulus di PostgreSQL development database
+- `rtk php artisan db:seed --class=FinanceFoundationSeeder --force` → akun default Finance diperbarui termasuk `PEND-PPDB-{INSTANSI}`
+- `rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Security/SecurityHeadersTest.php` → `27 passed`, `196 assertions`
+- `rtk php artisan test tests/Feature/Security/SecurityHeadersTest.php` → `2 passed`, `13 assertions`
+- `rtk php artisan test` → `124 passed`, `676 assertions`
+- `rtk npm run build` → lulus setelah halaman Pembayaran PPDB Livewire
+- `rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php` → `11 passed`, `82 assertions` setelah PPDB public security hardening
+- `rtk ./vendor/bin/pint --test` → lulus setelah PPDB public security hardening
 - `php artisan migrate:fresh --seed` → lulus di PostgreSQL development database
 - probe `Storage::disk('r2')` → `put`, `exists`, dan `delete` lulus
 
@@ -263,8 +291,14 @@ Setelah PostgreSQL dan Redis final, lakukan tes ulang untuk:
 - editor blok `Persyaratan` dan `Informasi`
 - referensi master `Jenis Tagihan` di `Program Khusus` dan `Daftar Ulang`
 - halaman form pendaftaran publik PPDB per instansi
+- wizard langkah form publik PPDB, indikator step, dan mode pengisi calon siswa/orang tua
+- data pengisi orang tua/wali sebelum masuk ke data calon siswa
+- dropdown wilayah publik untuk provinsi, kabupaten/kota, kecamatan, dan kelurahan/desa dengan fallback alamat
+- dropdown form publik untuk field standar yang punya master/katalog opsi
+- input `money` pada form publik, termasuk custom field `Uang`, format Rupiah, dan penyimpanan numeric
 - submit pendaftaran publik dan penyimpanan ke tabel `ppdb_registrations`
-- halaman admin `Data Pendaftar`, filter status, detail snapshot hasil submit, update status, catatan internal, reviewer, update pembayaran, dan konversi jadi siswa
+- halaman admin `Data Pendaftar`, filter status, detail snapshot hasil submit, update status, catatan internal, reviewer, catat pembayaran ledger, void pembayaran, dan konversi jadi siswa
+- halaman admin `Pembayaran PPDB`, filter status bayar, form catat pembayaran, histori pembayaran, void dengan alasan, dan sinkronisasi jurnal Finance
 - halaman preview publik PPDB dan tracking kunjungan landing page
 - breadcrumb header pada halaman admin utama
 - role CRUD dasar
@@ -307,30 +341,152 @@ Tahap awal setup dianggap lulus jika:
 - Test suite proyek tetap memakai `sqlite :memory:` untuk lingkungan testing, sehingga aman dijalankan terpisah dari database development PostgreSQL.
 - Middleware reset guard API ditambahkan untuk menghindari kebocoran state auth antar request dalam runtime persisten dan environment test.
 
-## Administration Module Validation - 2026-04-25
+## Administration + Finance Transaction Foundation Validation - 2026-04-26
 
 Targeted commands:
 
 ```bash
 rtk php artisan test tests/Feature/Administration/AdministrationModuleTest.php
+rtk php artisan test tests/Feature/Finance/FinanceOverviewTest.php tests/Feature/Administration/AdministrationModuleTest.php tests/Feature/Staff/StaffManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php
 rtk php artisan test tests/Feature/Permissions/PermissionCatalogTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Administration/AdministrationModuleTest.php
+rtk php artisan test tests/Feature/Administration/AdministrationModuleTest.php tests/Feature/Finance/FinanceOverviewTest.php
+rtk ./vendor/bin/pint --test
+rtk php artisan route:list --name=finance
+rtk php artisan route:list --name=administration.invoices.template
+rtk npm run build
 ```
 
 Latest result:
 
-- `tests/Feature/Administration/AdministrationModuleTest.php`: `6 passed`, `48 assertions`, includes quick invoice payment workflow, invoice subroutes, and CSV invoice import
+- `tests/Feature/Finance/FinanceOverviewTest.php` + `tests/Feature/Administration/AdministrationModuleTest.php`: `17 passed`, `104 assertions`
+- full suite `rtk php artisan test`: `110 passed`, `563 assertions`
+- `rtk npm run build`: Vite build passed
+- `rtk proxy php artisan migrate`: migration void payment ledger applied locally
+- `tests/Feature/Administration/AdministrationModuleTest.php`: includes quick invoice payment workflow, partial payment ledger history, invoice payment void with reason, duplicate void rejection, invoice subroutes, CSV textarea import, CSV file upload import, and template download
+- `rtk ./vendor/bin/pint --test`: passed
 - combined permission/seeder/administration gate: `11 passed`, `152 assertions`
+- `rtk php artisan route:list --name=finance`: route `finance.index` dan `finance.transactions.index` registered
+- `rtk php artisan route:list --name=administration.invoices.template`: route `administration.invoices.template` registered
+- `rtk npm run build`: Vite build passed
 
 Validated coverage:
 
 - semua route halaman Administrasi bisa dibuka oleh admin
 - route Tagihan terpecah tervalidasi: Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
-- import Tagihan CSV tervalidasi: preview baris valid/gagal, import hanya baris siap, dan baris gagal tidak tersimpan
+- import Tagihan CSV tervalidasi: preview baris valid/gagal, upload file CSV, template unduhan, import hanya baris siap, dan baris gagal tidak tersimpan
 - sidebar dashboard menampilkan menu Administrasi aktif: Tagihan, Inventaris, Pengumuman, Donasi, Whatsapp, Buku Tamu
 - submenu Tagihan tampil di navigasi: Data Tagihan, Buat/Import Tagihan, Laporan Pembayaran, Rekap Pembayaran, dan Tunggakan
 - admin bisa membuat tagihan dan buku tamu
 - admin bisa membuat barang inventaris dan mencatat mutasi stok
 - katalog permission tetap valid setelah permission Administrasi bertambah
 - admin bisa mencatat pembayaran cepat pada tagihan dan status otomatis menjadi `Lunas` jika nominal terbayar memenuhi total tagihan
+- pembayaran bertahap tervalidasi sebagai ledger historis: beberapa pembayaran menambah `paid_amount` agregat dan membuat beberapa baris `administration_invoice_payments`
+- void pembayaran tervalidasi: alasan wajib, transaksi yang dibatalkan menyimpan `voided_at`, `void_reason`, `voided_by`, agregat `paid_amount` tagihan dikoreksi, dan void ganda ditolak
 - breadcrumb khusus halaman Administrasi ter-render tanpa fallback generik
+- halaman `Keuangan > Ringkasan` bisa dibuka admin dan menampilkan saldo kas, jurnal terbaru, rekap tagihan, ledger pembayaran aktif, donasi aktif, serta rekap per instansi
+- halaman `Keuangan > Transaksi` bisa dibuka admin dan menampilkan form transaksi, jurnal debit/kredit, filter, search, dan pagination
+- transaksi kas manual tervalidasi: pemasukan menambah saldo kas, pengeluaran mengurangi saldo kas, dan dua-duanya membuat baris jurnal debit/kredit
+- pembayaran tagihan administrasi otomatis membuat jurnal pemasukan finance; void pembayaran otomatis membuat jurnal koreksi pembalik dan saldo kas kembali terkoreksi
 
+## PPDB Payment Ledger Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk php artisan test tests/Feature/Finance/FinanceOverviewTest.php
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `8 passed`, `59 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `14 passed`, `112 assertions`
+- `tests/Feature/Finance/FinanceOverviewTest.php`: `6 passed`, `28 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php` + `tests/Feature/Ppdb/PpdbRegistrationTest.php` + `tests/Feature/Finance/FinanceOverviewTest.php` + `tests/Feature/Security/SecurityHeadersTest.php`: `27 passed`, `196 assertions`
+- full suite `rtk php artisan test`: `124 passed`, `676 assertions`
+- `rtk npm run build`: Vite build passed
+
+Additional PPDB security validation:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `11 passed`, `82 assertions`
+- form publik menolak instansi nonaktif
+- form publik menolak honeypot terisi
+- form publik menolak upload file dengan ekstensi tidak aman
+- POST publik dibatasi oleh named limiter `ppdb-registration`
+- audit log tercatat untuk submit, update workflow, pembayaran, void, dan konversi siswa
+
+Validated coverage:
+
+- route `ppdb.payments.index` membuka halaman `Pembayaran PPDB` dengan Livewire `Ppdb\PaymentsIndex`
+- admin bisa mencatat pembayaran PPDB sebagai baris `ppdb_registration_payments`
+- pembayaran PPDB mengubah agregat `paid_amount` dan `payment_status` pada `ppdb_registrations`
+- pembayaran PPDB otomatis membuat jurnal Finance source `PpdbRegistrationPayment` dengan action `ppdb_payment_recorded`
+- void pembayaran PPDB menyimpan `voided_at`, `void_reason`, dan membuat jurnal pembalik `ppdb_payment_voided`
+- saldo kas kembali terkoreksi setelah pembayaran PPDB dibatalkan
+- detail `Data Pendaftar` memakai alur catat pembayaran ledger yang sama dengan halaman `Pembayaran PPDB`
+
+## PPDB Public Form Master Options Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `13 passed`, `117 assertions`
+- `tests/Feature/Ppdb/PpdbWebSettingsTest.php`: `7 passed`, `57 assertions`
+
+Validated coverage:
+
+- form publik merender field master seperti kewarganegaraan, agama, dan pekerjaan orang tua sebagai dropdown
+- pekerjaan orang tua membaca master `occupations`
+- field uang publik menerima format `Rp 3.500.000` dan tersimpan sebagai numeric integer
+- custom field PPDB dengan jenis input `Uang` bisa dikonfigurasi dari Pengaturan Web
+- custom field `Uang` ikut tersimpan sebagai numeric integer saat submit publik
+
+## PPDB Public Registration Wizard Validation - 2026-04-26
+
+Targeted commands:
+
+```bash
+rtk php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk ./vendor/bin/pint --test
+rtk npm run build
+rtk php artisan test
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `13 passed`, `117 assertions`
+- `./vendor/bin/pint --test`: lulus
+- `npm run build`: lulus
+- full suite `php artisan test`: `124 passed`, `676 assertions`
+
+Validated coverage:
+
+- form publik menampilkan wizard per section dengan indikator langkah aktif, total langkah, dan daftar semua langkah
+- langkah pertama memilih pengisi form: calon siswa sendiri atau orang tua/wali
+- mode orang tua/wali mewajibkan nama, no HP, dan alamat pengisi sebelum lanjut ke data calon siswa
+- field wilayah pengisi wali tersedia dari provinsi sampai kelurahan/desa dan aman sebagai opsional bila API wilayah tidak tersedia
+- copy section publik memakai bahasa pendaftar/panitia, bukan catatan internal developer
+- fallback tanpa JavaScript tetap memungkinkan semua section dibaca dan form dikirim
+
+## Security Headers Validation - 2026-04-26
+
+Targeted command:
+
+```bash
+rtk php artisan test tests/Feature/Security/SecurityHeadersTest.php
+```
+
+Latest result:
+
+- `tests/Feature/Security/SecurityHeadersTest.php`: `2 passed`, `13 assertions`
+
+Validated coverage:
+
+- response web memiliki `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan `Permissions-Policy`
+- `Strict-Transport-Security` hanya muncul untuk request HTTPS

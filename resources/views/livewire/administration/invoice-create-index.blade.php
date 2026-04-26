@@ -103,8 +103,16 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="border-b border-slate-200 px-6 py-5">
-                <h3 class="text-lg font-semibold text-slate-900">Import Tagihan CSV</h3>
-                <p class="mt-1 text-sm text-slate-500">Format: <code class="rounded bg-slate-100 px-1 py-0.5 text-xs">institution_code,student_nis,title,amount,due_date,issued_date,description</code></p>
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-slate-900">Import Tagihan CSV</h3>
+                        <p class="mt-1 text-sm text-slate-500">Format file kompatibel Excel: <code class="rounded bg-slate-100 px-1 py-0.5 text-xs">institution_code,student_nis,title,amount,due_date,issued_date,description</code></p>
+                    </div>
+
+                    <a href="{{ route('administration.invoices.template') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                        Unduh Template
+                    </a>
+                </div>
             </div>
             <div class="space-y-5 p-6">
                 @if (session('import-status'))
@@ -117,10 +125,23 @@
                     Isi <span class="font-medium">institution_code</span> sesuai kode instansi. Referensi siswa bisa pakai <span class="font-medium">student_nis</span>, atau nanti diperluas ke NISN/nama jika dibutuhkan.
                 </div>
 
-                <div>
-                    <label class="mb-2 block text-sm font-medium">CSV Tagihan</label>
-                    <textarea wire:model="importCsv" rows="8" class="w-full rounded-2xl border-slate-300 font-mono text-xs"></textarea>
-                    @error('importCsv') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                <div class="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <label class="mb-2 block text-sm font-medium text-slate-800">Upload File CSV</label>
+                        <input wire:model="importFile" type="file" accept=".csv,text/csv,text/plain" class="block w-full rounded-xl border border-slate-300 bg-white text-sm text-slate-700 file:mr-4 file:border-0 file:bg-slate-100 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-slate-700">
+                        @error('importFile') <p class="mt-2 text-xs text-rose-600">{{ $message }}</p> @enderror
+
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <x-admin.loading-button type="button" target="previewImportFile" wire:click="previewImportFile" variant="secondary">Preview File</x-admin.loading-button>
+                            <x-admin.loading-button type="button" target="importUploadedCsv" wire:click="importUploadedCsv">Import File</x-admin.loading-button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-2 block text-sm font-medium">CSV Tagihan Manual</label>
+                        <textarea wire:model="importCsv" rows="8" class="w-full rounded-2xl border-slate-300 font-mono text-xs"></textarea>
+                        @error('importCsv') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">

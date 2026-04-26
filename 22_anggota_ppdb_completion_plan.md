@@ -1,7 +1,7 @@
 # 22 — Anggota & PPDB Completion Plan
 
 > **Status:** Active planning draft
-> **Last Updated:** 2026-04-25
+> **Last Updated:** 2026-04-26
 > **Goal:** Selesaikan modul `Anggota` lebih dulu sampai cukup lengkap untuk mendukung PPDB, website publik, dan formulir pendaftaran.
 > **Reference:** `21_lotus_reference_audit.md`, `02_anggota.md`, `20_ppdb_concept_blueprint.md`
 
@@ -16,7 +16,9 @@ Fase ini dianggap selesai jika Cendekia sudah punya alur berikut:
 3. website PPDB publik tampil layak untuk calon wali/siswa
 4. calon siswa bisa mengisi formulir pendaftaran
 5. admin bisa melihat, memfilter, membuka detail, dan memproses pendaftar
-6. data pendaftar siap menjadi input ke proses daftar ulang/konversi siswa
+6. admin bisa mencatat pembayaran PPDB dasar dengan histori dan void
+7. jalur publik PPDB punya limiter, validasi upload, dan audit untuk mutasi penting
+8. data pendaftar siap menjadi input ke proses daftar ulang/konversi siswa
 
 ---
 
@@ -40,7 +42,7 @@ Fase ini dianggap selesai jika Cendekia sudah punya alur berikut:
 
 ### Belum Masuk Scope Utama
 
-- pembayaran PPDB full finance-grade
+- payment gateway, approval pembayaran multi-level, dan rekonsiliasi bank
 - daftar ulang otomatis menjadi siswa aktif
 - alumni lengkap
 - pengkinian data lengkap
@@ -60,11 +62,11 @@ Area di luar scope boleh disiapkan struktur minimum, tetapi jangan dianggap sele
 | Siswa | PARTIAL | Halaman dan service ada; perlu verifikasi end-to-end dan readiness PPDB |
 | Guru | PARTIAL | Halaman dan service ada; perlu finalisasi data/account/document expectation |
 | Staf | PARTIAL | Halaman dan service ada; perlu finalisasi data/account/document expectation |
-| PPDB Pengaturan Web | PARTIAL | Banyak tab sudah ada; perlu finish polish dan konsistensi konsep |
-| Website PPDB publik | PARTIAL | Route/controller ada; perlu UI final berbasis data setting |
-| Formulir Pendaftaran | PARTIAL | Route/service ada; perlu field, upload, validation, success/status flow |
-| Data Pendaftar | PARTIAL | Halaman ada; perlu detail, status workflow, filter, dokumen |
-| Pembayaran PPDB | DRAFT | Jangan dijadikan blocker fase Anggota kecuali status pembayaran sederhana |
+| PPDB Pengaturan Web | ACTIVE | Tab utama aktif dan menjadi source of truth form/site publik |
+| Website PPDB publik | ACTIVE | Route publik membaca setting instansi dan tracking kunjungan |
+| Formulir Pendaftaran | ACTIVE | Submit publik menyimpan snapshot schema, data, upload, dan biaya |
+| Data Pendaftar | ACTIVE | List, filter, detail snapshot, workflow, pembayaran, dan konversi aktif |
+| Pembayaran PPDB | ACTIVE | Ledger pembayaran, histori, void, dan jurnal Finance aktif; gateway/approval/rekonsiliasi masih TBD |
 | Daftar Ulang | TBD | Lanjut setelah pendaftar stabil |
 
 ---
@@ -80,6 +82,9 @@ Area di luar scope boleh disiapkan struktur minimum, tetapi jangan dianggap sele
 - edit kecil dalam Pengaturan Web PPDB boleh memakai modal
 - public form harus tahan invalid input dan double submit
 - upload file harus dibatasi tipe, ukuran, dan disk storage
+- route publik untuk instansi nonaktif harus tertutup
+- submit publik harus punya rate limiting dan anti-spam dasar
+- mutasi status, pembayaran, void, dan konversi harus masuk audit log
 - setiap milestone Anggota/PPDB update `15_initial_setup_progress.md` dan `16_testing_documentation.md`
 
 ---
@@ -357,7 +362,7 @@ php artisan route:list
 5. Bangun form pendaftaran publik.
 6. Bangun detail dan workflow `Data Pendaftar`.
 7. Dokumentasikan bridge daftar ulang.
-8. Baru lanjut pembayaran PPDB dan modul lain.
+8. Lanjut daftar ulang, kwitansi/export PPDB, dan modul lain.
 
 ---
 

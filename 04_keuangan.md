@@ -1,8 +1,8 @@
 # 04 — Modul Keuangan
 
 > **Fungsi:** Manajemen finansial sekolah
-> **Status:** Draft
-> **Last Updated:** 2025
+> **Status:** Partial foundation — akun, jurnal, kas, koneksi pembayaran tagihan, dan pembayaran PPDB aktif
+> **Last Updated:** 2026-04-26
 
 ---
 
@@ -13,6 +13,45 @@
 3. [Cashbox (Kas)](#3-cashbox-kas)
 4. [Pembukuan](#4-pembukuan)
 5. [Tabungan Siswa](#5-tabungan-siswa)
+
+---
+
+## Baseline Aktif 2026-04-26
+
+Fondasi Keuangan Cendekia yang sudah aktif:
+
+- route `finance.index` untuk ringkasan saldo kas, jurnal, tagihan, pembayaran, donasi, dan rekap per instansi
+- route `finance.transactions.index` untuk jurnal dan buku kas awal
+- permission:
+  - `finance.view`
+  - `finance.manage`
+- tabel:
+  - `finance_accounts`
+  - `finance_journal_entries`
+  - `finance_journal_lines`
+- akun default per instansi aktif:
+  - `KAS-{INSTANSI}` sebagai akun kas operasional
+  - `PEND-ADM-{INSTANSI}` sebagai akun pendapatan administrasi
+  - `PEND-PPDB-{INSTANSI}` sebagai akun pendapatan PPDB
+  - `BEBAN-OPS-{INSTANSI}` sebagai akun beban operasional
+- transaksi manual yang aktif:
+  - pemasukan kas: debit kas, kredit pendapatan
+  - pengeluaran kas: debit beban, kredit kas
+- koneksi otomatis dari Administrasi:
+  - pembayaran tagihan membuat jurnal pemasukan
+  - void pembayaran membuat jurnal koreksi pembalik
+- koneksi otomatis dari PPDB:
+  - pembayaran pendaftaran membuat jurnal pemasukan
+  - void pembayaran pendaftaran membuat jurnal koreksi pembalik
+
+Yang belum final:
+
+- approval transaksi
+- rekonsiliasi bank
+- closing period
+- export laporan finance-grade
+- tabungan siswa
+- transfer antar kas/rekening
 
 ---
 
@@ -81,13 +120,13 @@ Otomatis masuk ke transaksi & pembukuan
 - Tagihan `overdue` otomatis jika melewati `due_date` dan belum paid
 - Siswa dengan tagihan overdue > N bulan bisa di-restrict akses (TBD)
 - Diskon bisa berbeda tiap siswa (misal: siswa yatim, beasiswa)
-- Partial payment diizinkan (TBD)
+- Partial payment sudah aktif untuk tagihan administrasi dan pembayaran PPDB; aturan cicilan/denda lanjutan masih TBD
 
 ### ❗ GAP / TBD
 
 - [ ] Apakah ada denda keterlambatan bayar?
 - [ ] Apakah ada fitur diskon/beasiswa? Siapa yang approve?
-- [ ] Partial payment diizinkan?
+- [x] Partial payment dasar untuk tagihan administrasi dan PPDB
 - [ ] Integrasi payment gateway (Midtrans, dll)?
 - [ ] Apakah tagihan bisa cicilan?
 
@@ -265,4 +304,4 @@ student_savings
 | Diskon/beasiswa flow | ❌ TBD | Medium |
 | Format laporan keuangan | ❌ TBD | Medium |
 | Tabungan → bayar tagihan | ❌ TBD | Medium |
-| Partial payment | ❌ TBD | Low |
+| Partial payment dasar | ✅ ACTIVE | Low |

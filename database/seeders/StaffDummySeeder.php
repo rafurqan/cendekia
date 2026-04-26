@@ -44,7 +44,7 @@ class StaffDummySeeder extends Seeder
     {
         return [
             'school_institution_id' => StaffInstitution::query()->where('code', 'school')->valueOrFail('id'),
-            'foundation_institution_id' => StaffInstitution::query()->where('code', 'foundation')->valueOrFail('id'),
+            'boarding_school_institution_id' => StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'),
             'rank_iii_b_id' => RankGroup::query()->where('code', 'iii-b')->valueOrFail('id'),
             'rank_iii_c_id' => RankGroup::query()->where('code', 'iii-c')->valueOrFail('id'),
             'rank_iv_a_id' => RankGroup::query()->where('code', 'iv-a')->valueOrFail('id'),
@@ -137,7 +137,7 @@ class StaffDummySeeder extends Seeder
                 'email' => 'rina.marlina@cendekia.local',
                 'phone' => '081200000003',
                 'status' => UserStatus::Active->value,
-                'institution_id' => $references['foundation_institution_id'],
+                'institution_id' => $references['boarding_school_institution_id'],
                 'identity_number' => '3175090303910003',
                 'employee_number' => 'STF-2026-0003',
                 'birth_place' => 'Depok',

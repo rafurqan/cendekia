@@ -9,18 +9,23 @@ use App\Livewire\Administration\DonationsIndex;
 use App\Livewire\Administration\GuestBooksIndex;
 use App\Livewire\Administration\InventoryIndex;
 use App\Livewire\Administration\InvoiceCreateIndex;
+use App\Livewire\Administration\InvoicePaymentsIndex;
 use App\Livewire\Administration\InvoicesIndex;
 use App\Livewire\Administration\WhatsappIndex;
 use App\Models\AdministrationInvoice;
+use App\Models\AdministrationInvoicePayment;
 use App\Models\InventoryCategory;
 use App\Models\InventoryItem;
 use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\AdministrationService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\StaffMasterDataSeeder;
 use Database\Seeders\StudentMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -179,6 +184,48 @@ class AdministrationModuleTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_download_invoice_import_template(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('administration.invoices.template'))
+            ->assertOk()
+            ->assertDownload('template-import-tagihan.csv');
+    }
+
+    public function test_admin_can_preview_and_import_invoices_from_uploaded_csv_file(): void
+    {
+        $institution = StaffInstitution::query()->firstOrFail();
+        $student = Student::query()->create([
+            'institution_id' => $institution->id,
+            'full_name' => 'Siswa Upload Administrasi',
+            'nis' => 'SIS-ADM-UPL-001',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($this->admin);
+
+        $csv = implode("\n", [
+            'institution_code,student_nis,title,amount,due_date,issued_date,description',
+            sprintf('%s,%s,SPP Upload,550000,%s,%s,Tagihan dari file', $institution->code, $student->nis, now()->addDays(10)->format('Y-m-d'), now()->format('Y-m-d')),
+        ]);
+
+        Livewire::test(InvoiceCreateIndex::class)
+            ->set('importFile', UploadedFile::fake()->createWithContent('tagihan.csv', $csv))
+            ->call('previewImportFile')
+            ->assertHasNoErrors()
+            ->assertSet('importReadyCount', 1)
+            ->assertSee('Siap import')
+            ->call('importUploadedCsv')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('administration_invoices', [
+            'title' => 'SPP Upload',
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'status' => AdministrationStatus::Published->value,
+        ]);
+    }
+
     public function test_admin_can_record_invoice_payment_quickly(): void
     {
         $institutionId = StaffInstitution::query()->firstOrFail()->id;
@@ -208,6 +255,139 @@ class AdministrationModuleTest extends TestCase
         $this->assertSame(AdministrationStatus::Paid, $invoice->status);
         $this->assertSame('500000.00', $invoice->paid_amount);
         $this->assertSame('Tunai', $invoice->payment_method);
+        $this->assertDatabaseHas('administration_invoice_payments', [
+            'administration_invoice_id' => $invoice->id,
+            'amount' => '500000.00',
+            'payment_method' => 'Tunai',
+        ]);
+    }
+
+    public function test_admin_can_record_invoice_partial_payment_history(): void
+    {
+        $institutionId = StaffInstitution::query()->firstOrFail()->id;
+        $invoice = AdministrationInvoice::query()->create([
+            'institution_id' => $institutionId,
+            'invoice_number' => 'ADM-INV-PAY-002',
+            'title' => 'Tagihan Cicilan',
+            'amount' => 500000,
+            'paid_amount' => 0,
+            'issued_date' => now()->format('Y-m-d'),
+            'due_date' => now()->addDays(7)->format('Y-m-d'),
+            'status' => AdministrationStatus::Published->value,
+        ]);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(InvoicesIndex::class)
+            ->call('openPaymentForm', $invoice->id)
+            ->set('paymentForm.paid_amount', 200000)
+            ->set('paymentForm.payment_method', 'Transfer')
+            ->set('paymentForm.paid_at', now()->format('Y-m-d\TH:i'))
+            ->call('savePayment')
+            ->assertHasNoErrors();
+
+        $invoice->refresh();
+
+        $this->assertSame(AdministrationStatus::Partial, $invoice->status);
+        $this->assertSame('200000.00', $invoice->paid_amount);
+        $this->assertSame(1, AdministrationInvoicePayment::query()->where('administration_invoice_id', $invoice->id)->count());
+
+        Livewire::test(InvoicesIndex::class)
+            ->call('openPaymentForm', $invoice->id)
+            ->set('paymentForm.paid_amount', 300000)
+            ->set('paymentForm.payment_method', 'Tunai')
+            ->set('paymentForm.paid_at', now()->format('Y-m-d\TH:i'))
+            ->call('savePayment')
+            ->assertHasNoErrors();
+
+        $invoice->refresh();
+
+        $this->assertSame(AdministrationStatus::Paid, $invoice->status);
+        $this->assertSame('500000.00', $invoice->paid_amount);
+        $this->assertSame(2, AdministrationInvoicePayment::query()->where('administration_invoice_id', $invoice->id)->count());
+    }
+
+    public function test_admin_can_void_invoice_payment_with_reason(): void
+    {
+        $institutionId = StaffInstitution::query()->firstOrFail()->id;
+        $invoice = AdministrationInvoice::query()->create([
+            'institution_id' => $institutionId,
+            'invoice_number' => 'ADM-INV-VOID-001',
+            'title' => 'Tagihan Koreksi Pembayaran',
+            'amount' => 500000,
+            'paid_amount' => 0,
+            'issued_date' => now()->format('Y-m-d'),
+            'due_date' => now()->addDays(7)->format('Y-m-d'),
+            'status' => AdministrationStatus::Published->value,
+        ]);
+
+        $this->actingAs($this->admin);
+
+        $service = app(AdministrationService::class);
+        $payment = $service->recordInvoicePayment($invoice, [
+            'amount' => 200000,
+            'payment_method' => 'Transfer',
+            'paid_at' => now()->subDay(),
+            'notes' => 'Cicilan pertama',
+        ]);
+        $service->recordInvoicePayment($invoice->fresh(), [
+            'amount' => 300000,
+            'payment_method' => 'Tunai',
+            'paid_at' => now(),
+            'notes' => 'Pelunasan',
+        ]);
+
+        Livewire::test(InvoicePaymentsIndex::class)
+            ->call('confirmVoidPayment', $payment->id)
+            ->set('voidReason', 'Pembayaran tercatat ganda')
+            ->call('voidPayment')
+            ->assertHasNoErrors()
+            ->assertSet('showVoidModal', false);
+
+        $invoice->refresh();
+        $payment->refresh();
+
+        $this->assertSame(AdministrationStatus::Partial, $invoice->status);
+        $this->assertSame('300000.00', $invoice->paid_amount);
+        $this->assertSame('Tunai', $invoice->payment_method);
+        $this->assertNotNull($payment->voided_at);
+        $this->assertSame('Pembayaran tercatat ganda', $payment->void_reason);
+        $this->assertSame($this->admin->id, $payment->voided_by);
+    }
+
+    public function test_void_invoice_payment_requires_reason_and_rejects_duplicate_void(): void
+    {
+        $institutionId = StaffInstitution::query()->firstOrFail()->id;
+        $invoice = AdministrationInvoice::query()->create([
+            'institution_id' => $institutionId,
+            'invoice_number' => 'ADM-INV-VOID-002',
+            'title' => 'Tagihan Validasi Void',
+            'amount' => 250000,
+            'paid_amount' => 0,
+            'issued_date' => now()->format('Y-m-d'),
+            'due_date' => now()->addDays(7)->format('Y-m-d'),
+            'status' => AdministrationStatus::Published->value,
+        ]);
+
+        $this->actingAs($this->admin);
+
+        $payment = app(AdministrationService::class)->recordInvoicePayment($invoice, [
+            'amount' => 250000,
+            'payment_method' => 'Tunai',
+            'paid_at' => now(),
+        ]);
+
+        Livewire::test(InvoicePaymentsIndex::class)
+            ->call('confirmVoidPayment', $payment->id)
+            ->set('voidReason', '')
+            ->call('voidPayment')
+            ->assertHasErrors(['voidReason' => 'required']);
+
+        app(AdministrationService::class)->voidInvoicePayment($payment->fresh(), 'Koreksi pembayaran');
+
+        $this->expectException(ValidationException::class);
+
+        app(AdministrationService::class)->voidInvoicePayment($payment->fresh(), 'Koreksi ulang');
     }
 
     public function test_admin_can_create_inventory_item_and_movement(): void

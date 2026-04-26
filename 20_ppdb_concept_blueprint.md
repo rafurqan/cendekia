@@ -366,8 +366,10 @@ Implikasi konsep:
 
 Status saat ini:
 
-- detail jenis input, validasi final, dan perilaku penyimpanan field kustom masih bisa dibahas lebih lanjut
-- tetapi fungsi utamanya sudah jelas, yaitu `menambah formulir bawaan yang ditampilkan di PPDB`
+- field kustom aktif sudah ikut tampil di form publik
+- jenis input kustom sekarang mencakup `Teks`, `Paragraf`, `Angka`, `Uang`, `Tanggal`, `File`, dan `Pilihan`
+- jenis input `Uang` diformat sebagai Rupiah di UI publik tetapi tetap disimpan sebagai angka di database
+- detail validasi final lintas semua jenis input masih bisa diperkaya jika kebutuhan form makin kompleks
 
 ### F. Program Khusus
 
@@ -586,6 +588,8 @@ Rule konsep yang dikunci saat ini:
 - perbedaan form antar instansi bergantung pada setting instansi tersebut
 - `Data Pendaftar` hanya menampilkan hasil submit dari form sesuai instansi terkait
 
+> Update implementasi 2026-04-26: form pendaftaran publik fase awal sekarang berjalan sebagai wizard per section. Langkah pertama memilih pengisi form, lalu mode `Orang tua atau wali` mengisi data pengisi sebelum lanjut ke data calon siswa. Dropdown wilayah pengisi memakai open API wilayah Indonesia di browser dan tetap memiliki fallback alamat wajib bila API tidak tersedia.
+
 Implikasi konsep:
 
 - tidak ada satu form pendaftaran tunggal yang dipakai sama untuk semua instansi
@@ -603,6 +607,8 @@ Kesimpulan sementara:
 
 Modul `Pembayaran PPDB` diperlakukan sebagai area operasional tagihan pendaftar, bukan tempat mengatur nominal biaya.
 
+> Update implementasi 2026-04-26: fase awal `Pembayaran PPDB` sudah aktif sebagai ledger pembayaran manual. Nominal tetap berasal dari snapshot `Jadwal`, pembayaran dicatat per transaksi pada `ppdb_registration_payments`, void tidak menghapus histori, dan setiap pembayaran/void tersinkron ke jurnal Finance.
+
 Keputusan arah yang dipakai saat ini:
 
 - fase awal pembayaran hanya menangani `biaya pendaftaran`
@@ -614,6 +620,14 @@ Maknanya:
 - `Pengaturan Web` tetap menjadi source of truth konfigurasi biaya
 - `Pembayaran PPDB` hanya membaca dan memproses tagihan yang sudah terbentuk dari konfigurasi tersebut
 
+Catatan keamanan implementasi 2026-04-26:
+
+- akses publik PPDB ditutup untuk instansi nonaktif
+- submit pendaftaran publik dibatasi rate limiter per IP + instansi
+- form publik memakai honeypot sederhana untuk mengurangi spam bot
+- upload dokumen publik dibatasi ke ekstensi aman `pdf`, `jpg`, `jpeg`, `png`, dan `webp`
+- mutasi pendaftar/pembayaran/konversi dicatat di audit log
+
 #### Arah Fase Implementasi
 
 ##### Fase 1
@@ -623,6 +637,7 @@ Fase pertama yang paling aman:
 - fokus pada `biaya pendaftaran`
 - verifikasi pembayaran masih `manual`
 - belum mengunci integrasi payment gateway
+- belum mengunci approval multi-level atau rekonsiliasi bank
 - belum mengunci workflow cicilan daftar ulang
 
 ##### Fase 2
@@ -674,14 +689,14 @@ Untuk menghindari kompleksitas terlalu dini, status pembayaran fase awal sebaikn
 - `Belum Bayar`
 - `Sebagian`
 - `Lunas`
-- `Ditolak`
+- `Gratis`
 
 Maknanya:
 
 - `Belum Bayar` = belum ada pembayaran yang diterima
 - `Sebagian` = pembayaran masuk tetapi belum memenuhi total tagihan
 - `Lunas` = total tagihan sudah terpenuhi
-- `Ditolak` = bukti atau pembayaran tidak diterima admin
+- `Gratis` = jadwal/biaya pendaftaran bernilai 0
 
 Status ini sengaja tidak terlalu banyak supaya mudah dipakai pada fase awal.
 
@@ -693,12 +708,15 @@ Flow operasional yang paling aman untuk fase awal:
 2. sistem membentuk record pendaftar
 3. jika jadwal terkait memiliki biaya pendaftaran, sistem membentuk tagihan pendaftaran
 4. admin melihat tagihan di modul `Pembayaran PPDB`
-5. admin melakukan verifikasi manual dan memperbarui status pembayaran
+5. admin mencatat pembayaran manual per transaksi
+6. sistem menghitung ulang total dibayar, sisa tagihan, dan status pembayaran dari ledger aktif
+7. jika ada salah input, admin melakukan void dengan alasan sehingga histori tetap terbaca
 
 Catatan:
 
 - detail bukti transfer, upload bukti bayar, atau integrasi kanal otomatis belum dikunci di dokumen ini
 - jika nanti dibutuhkan, area itu dibahas sebagai ekstensi fase berikutnya
+- void pembayaran sudah aktif untuk koreksi salah input, tetapi bukan pengganti approval atau rekonsiliasi bank final
 
 #### Relasi ke Daftar Ulang
 
@@ -749,6 +767,7 @@ Per `2026-04-23`, area `Pengaturan Web` PPDB yang ada di code sudah diselaraskan
 - penyimpanan settings per instansi
 - analytics kunjungan landing page
 - form pendaftaran publik per instansi
+- wizard form pendaftaran publik dengan mode pengisi calon siswa/orang tua
 - halaman admin `Data Pendaftar`
 
 Catatan:
@@ -764,7 +783,7 @@ Catatan:
 Berikut area yang masih perlu dikunci di dokumentasi sebelum implementasi lanjut:
 
 1. `Pembayaran PPDB`
-2. flow pendaftaran publik dari awal sampai submit
+2. flow operasional setelah submit publik
 3. flow seleksi dan perubahan status pendaftar
 4. flow konversi pendaftar menjadi siswa aktif
 

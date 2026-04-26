@@ -5,11 +5,11 @@
         </section>
     @endif
 
-    <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm font-medium text-slate-500">Total Tagihan</p><p class="mt-3 text-3xl font-semibold text-slate-900">{{ number_format($stats['total']) }}</p><p class="mt-2 text-sm text-slate-500">Draft: {{ number_format($stats['draft']) }}</p></div>
-        <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"><p class="text-sm font-medium text-emerald-700">Lunas</p><p class="mt-3 text-3xl font-semibold text-emerald-900">{{ number_format($stats['paid']) }}</p><p class="mt-2 text-sm text-emerald-700">Terkumpul Rp {{ number_format($stats['collected'],0,',','.') }}</p></div>
-        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm"><p class="text-sm font-medium text-amber-700">Tunggakan/Parsial</p><p class="mt-3 text-3xl font-semibold text-amber-900">{{ number_format($stats['debt']) }}</p><p class="mt-2 text-sm text-amber-700">Sisa Rp {{ number_format($stats['remaining'],0,',','.') }}</p></div>
-        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm"><p class="text-sm font-medium text-blue-700">Nominal Total</p><p class="mt-3 text-3xl font-semibold text-blue-900">Rp {{ number_format($stats['nominal'],0,',','.') }}</p><p class="mt-2 text-sm text-blue-700">Semua tagihan tercatat</p></div>
+    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <x-admin.stat-card label="Total Tagihan" :value="number_format($stats['total'])" :helper="'Draft: '.number_format($stats['draft'])" />
+        <x-admin.stat-card label="Lunas" :value="number_format($stats['paid'])" :helper="'Terkumpul Rp '.number_format($stats['collected'], 0, ',', '.')" tone="emerald" />
+        <x-admin.stat-card label="Tunggakan/Parsial" :value="number_format($stats['debt'])" :helper="'Sisa Rp '.number_format($stats['remaining'], 0, ',', '.')" tone="amber" />
+        <x-admin.stat-card label="Nominal Total" :value="'Rp '.number_format($stats['nominal'], 0, ',', '.')" helper="Semua tagihan tercatat" tone="blue" />
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -97,10 +97,10 @@
     @if($showPaymentForm)
         <x-admin.modal-shell :show="true" title="Catat Pembayaran Tagihan" maxWidth="xl" target="savePayment" closeAction="$set('showPaymentForm', false)">
             <div class="space-y-4">
-                <div><label class="mb-2 block text-sm font-medium text-slate-700">Nominal Terbayar</label><input type="number" min="0" wire:model="paymentForm.paid_amount" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"></div>
-                <div><label class="mb-2 block text-sm font-medium text-slate-700">Metode Pembayaran</label><input type="text" wire:model="paymentForm.payment_method" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"></div>
-                <div><label class="mb-2 block text-sm font-medium text-slate-700">Tanggal Bayar</label><input type="datetime-local" wire:model="paymentForm.paid_at" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"></div>
-                <div><label class="mb-2 block text-sm font-medium text-slate-700">Catatan</label><textarea wire:model="paymentForm.notes" rows="3" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"></textarea></div>
+                <div><label class="mb-2 block text-sm font-medium text-slate-700">Nominal Pembayaran</label><input type="number" min="1" wire:model="paymentForm.paid_amount" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"><p class="mt-1 text-xs text-slate-500">Sisa tagihan Rp {{ number_format((float) ($paymentForm['remaining_amount'] ?? 0),0,',','.') }}</p>@error('paymentForm.paid_amount') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror</div>
+                <div><label class="mb-2 block text-sm font-medium text-slate-700">Metode Pembayaran</label><input type="text" wire:model="paymentForm.payment_method" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm">@error('paymentForm.payment_method') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror</div>
+                <div><label class="mb-2 block text-sm font-medium text-slate-700">Tanggal Bayar</label><input type="datetime-local" wire:model="paymentForm.paid_at" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm">@error('paymentForm.paid_at') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror</div>
+                <div><label class="mb-2 block text-sm font-medium text-slate-700">Catatan</label><textarea wire:model="paymentForm.notes" rows="3" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm"></textarea>@error('paymentForm.notes') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror</div>
                 <div class="flex justify-end gap-2 border-t border-slate-200 pt-4"><x-admin.action-button type="button" variant="outline" wire:click="$set('showPaymentForm', false)">Batal</x-admin.action-button><x-admin.loading-button type="button" target="savePayment" wire:click="savePayment">Simpan Pembayaran</x-admin.loading-button></div>
             </div>
         </x-admin.modal-shell>

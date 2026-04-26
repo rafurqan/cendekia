@@ -6,6 +6,8 @@ use App\Contracts\PublishesTemporaryPasswordResetMessages;
 use App\Enums\UserIdentityType;
 use App\Events\ActivityOccurred;
 use App\Listeners\PersistAuditLog;
+use App\Models\PpdbRegistration;
+use App\Models\PpdbRegistrationPayment;
 use App\Models\PpdbWebSetting;
 use App\Models\User;
 use App\Services\RabbitMq\RabbitMqTemporaryPasswordResetPublisher;
@@ -41,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
             [
                 'user' => User::class,
                 'ppdb-web-setting' => PpdbWebSetting::class,
+                'ppdb-registration' => PpdbRegistration::class,
+                'ppdb-registration-payment' => PpdbRegistrationPayment::class,
                 'role' => Role::class,
                 'permission' => Permission::class,
             ],
@@ -56,6 +60,19 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api-refresh', function (Request $request) {
             return Limit::perMinute(20)->by($request->ip());
+        });
+
+        RateLimiter::for('ppdb-registration', function (Request $request) {
+            $routeInstitution = $request->route('institution');
+            $institutionCode = is_object($routeInstitution) && method_exists($routeInstitution, 'getRouteKey')
+                ? (string) $routeInstitution->getRouteKey()
+                : (string) $routeInstitution;
+            $key = $institutionCode.'|'.$request->ip();
+
+            return [
+                Limit::perMinute(5)->by($key),
+                Limit::perHour(20)->by($key),
+            ];
         });
     }
 }

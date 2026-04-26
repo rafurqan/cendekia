@@ -12,12 +12,18 @@ class StaffMasterDataSeeder extends Seeder
 {
     public function run(): void
     {
+        $institutionCodes = collect($this->institutions())->pluck('code')->all();
+
         foreach ($this->institutions() as $record) {
             StaffInstitution::query()->updateOrCreate(
                 ['code' => $record['code']],
                 $record,
             );
         }
+
+        StaffInstitution::query()
+            ->whereNotIn('code', $institutionCodes)
+            ->delete();
 
         foreach ($this->rankGroups() as $record) {
             RankGroup::query()->updateOrCreate(
@@ -47,10 +53,9 @@ class StaffMasterDataSeeder extends Seeder
     protected function institutions(): array
     {
         return [
-            ['code' => 'school', 'name' => 'SD Primanusa', 'sort_order' => 10, 'is_active' => true],
+            ['code' => 'school', 'name' => 'SD Primanus', 'sort_order' => 10, 'is_active' => true],
             ['code' => 'madrasah', 'name' => 'SMP Unggulan Al Istiqomah', 'sort_order' => 20, 'is_active' => true],
-            ['code' => 'foundation', 'name' => 'Yayasan Primanusa', 'sort_order' => 30, 'is_active' => true],
-            ['code' => 'boarding-school', 'name' => 'Primanusa Boarding School', 'sort_order' => 40, 'is_active' => true],
+            ['code' => 'boarding-school', 'name' => 'SMA Primanus Boarding Scholl', 'sort_order' => 30, 'is_active' => true],
         ];
     }
 
@@ -75,6 +80,9 @@ class StaffMasterDataSeeder extends Seeder
     protected function educationLevels(): array
     {
         return [
+            ['code' => 'none', 'name' => 'Tidak Sekolah', 'sort_order' => 1, 'is_active' => true],
+            ['code' => 'sd', 'name' => 'SD / Sederajat', 'sort_order' => 5, 'is_active' => true],
+            ['code' => 'smp', 'name' => 'SMP / Sederajat', 'sort_order' => 8, 'is_active' => true],
             ['code' => 'sma-smk', 'name' => 'SMA / SMK', 'sort_order' => 10, 'is_active' => true],
             ['code' => 'd3', 'name' => 'Diploma 3', 'sort_order' => 20, 'is_active' => true],
             ['code' => 'd4', 'name' => 'Diploma 4', 'sort_order' => 30, 'is_active' => true],
