@@ -5,7 +5,7 @@
                 {{ __('Master Data') }}
             </h2>
             <p class="text-sm text-slate-500">
-                {{ __('Kelola referensi inti agar form tidak lagi bergantung penuh pada seeder, dengan skema nonaktif untuk data yang sudah dipakai.') }}
+                {{ __('Kelola referensi inti per kelompok. Pilih group lalu submenu section, ubah status langsung dari list, dan gunakan popup untuk tambah atau edit data.') }}
             </p>
         </div>
     </x-slot>

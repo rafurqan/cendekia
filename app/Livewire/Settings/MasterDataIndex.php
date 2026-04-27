@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -28,9 +29,21 @@ class MasterDataIndex extends Component
 
     public string $search = '';
 
+    public bool $canUpdate = false;
+
+    public bool $showFormModal = false;
+
     public ?string $editingId = null;
 
     public array $form = [];
+
+    public string $bannerMessage = '';
+
+    public string $bannerStyle = 'success';
+
+    public ?string $modalRecordLabel = null;
+
+    public string $modalRecordMeta = '';
 
     public bool $showDeleteModal = false;
 
@@ -45,7 +58,8 @@ class MasterDataIndex extends Component
         Gate::authorize(PermissionName::SettingsView->value);
 
         $this->initializePerPage();
-        $this->section = MasterDataRegistry::defaultSection();
+        $this->canUpdate = Gate::allows(PermissionName::SettingsUpdate->value);
+        $this->section = $this->requestedSection();
         $this->resetForm();
     }
 
@@ -76,49 +90,44 @@ class MasterDataIndex extends Component
             $query->orderBy($column, $direction);
         }
 
+        $sectionGroups = $this->sectionGroups();
+
         return view('livewire.settings.master-data-index', [
-            'sectionGroups' => collect(MasterDataRegistry::sections())
-                ->groupBy('group', true)
-                ->all(),
+            'sectionGroups' => $sectionGroups,
+            'currentGroupSections' => $sectionGroups[$currentSection['group']] ?? [],
             'currentSection' => $currentSection,
-            'records' => $query->paginate($this->perPage),
             'fieldOptions' => $this->fieldOptions(),
+            'records' => $query->paginate($this->perPage),
             'perPageOptions' => $this->perPageOptions(),
+            'sectionCount' => count(MasterDataRegistry::sections()),
         ]);
     }
 
-    public function setSection(string $section): void
-    {
-        Gate::authorize(PermissionName::SettingsView->value);
-
-        MasterDataRegistry::section($section);
-
-        $this->section = $section;
-        $this->search = '';
-        $this->resetPage();
-        $this->editingId = null;
-        $this->showDeleteModal = false;
-        $this->deleteId = null;
-        $this->deleteResolution = [];
-        $this->deleteRecordLabel = null;
-        $this->resetForm();
-    }
-
-    public function create(): void
+    public function openCreateModal(): void
     {
         Gate::authorize(PermissionName::SettingsUpdate->value);
 
         $this->editingId = null;
         $this->resetForm();
+        $this->showFormModal = true;
         $this->resetErrorBag();
     }
 
-    public function edit(string $recordId): void
+    public function openEditModal(string $recordId): void
     {
         Gate::authorize(PermissionName::SettingsUpdate->value);
 
         $this->editingId = $recordId;
         $this->fillFormFromRecord($this->resolveRecord($recordId));
+        $this->showFormModal = true;
+        $this->resetErrorBag();
+    }
+
+    public function closeFormModal(): void
+    {
+        $this->showFormModal = false;
+        $this->editingId = null;
+        $this->resetForm();
         $this->resetErrorBag();
     }
 
@@ -127,15 +136,34 @@ class MasterDataIndex extends Component
         Gate::authorize(PermissionName::SettingsUpdate->value);
 
         $validated = $this->validate($this->rules(), [], $this->validationAttributes())['form'];
-        $record = $service->save($this->section, $validated, $this->editingId);
+        $isEditing = $this->isEditing();
 
-        session()->flash('status', $this->editingId
+        $service->save($this->section, $validated, $this->editingId);
+
+        $this->closeFormModal();
+        $this->flashSuccess($isEditing
             ? $this->currentSection()['label'].' berhasil diperbarui.'
             : $this->currentSection()['label'].' berhasil ditambahkan.');
+        $this->resetPage();
+    }
 
-        $this->editingId = (string) $record->getKey();
-        $this->fillFormFromRecord($record);
-        $this->resetErrorBag();
+    public function toggleStatus(string $recordId, MasterDataService $service): void
+    {
+        Gate::authorize(PermissionName::SettingsUpdate->value);
+
+        $record = $this->resolveRecord($recordId);
+        $payload = $this->payloadFromRecord($record);
+        $payload['is_active'] = ! (bool) $record->getAttribute('is_active');
+
+        try {
+            $updatedRecord = $service->save($this->section, $payload, $recordId);
+        } catch (ValidationException $exception) {
+            $this->flashError($this->firstValidationMessage($exception, 'Status master data tidak bisa diubah.'));
+
+            return;
+        }
+
+        $this->flashSuccess($this->currentSection()['label'].' berhasil '.($updatedRecord->getAttribute('is_active') ? 'diaktifkan.' : 'dinonaktifkan.'));
     }
 
     public function confirmDelete(string $recordId, MasterDataService $service): void
@@ -167,14 +195,37 @@ class MasterDataIndex extends Component
         $recordId = (string) $this->deleteId;
         $service->delete($this->section, $recordId);
 
-        if ($this->editingId === $recordId) {
-            $this->editingId = null;
-            $this->resetForm();
-        }
-
-        session()->flash('status', $this->currentSection()['label'].' berhasil dihapus.');
+        $this->flashSuccess($this->currentSection()['label'].' berhasil dihapus.');
         $this->cancelDelete();
         $this->resetPage();
+    }
+
+    public function formModalTitle(): string
+    {
+        return $this->isEditing()
+            ? 'Edit '.$this->currentSection()['label']
+            : 'Tambah '.$this->currentSection()['label'];
+    }
+
+    public function formModalDescription(): string
+    {
+        return $this->isEditing()
+            ? 'Perbarui record yang dipilih tanpa keluar dari daftar master data.'
+            : 'Tambahkan record baru dari popup agar alur create tetap ringkas.';
+    }
+
+    public function formSubmitLabel(): string
+    {
+        return $this->isEditing()
+            ? 'Simpan Perubahan'
+            : 'Simpan Data';
+    }
+
+    public function formSubmitLoadingLabel(): string
+    {
+        return $this->isEditing()
+            ? 'Menyimpan perubahan...'
+            : 'Menyimpan data baru...';
     }
 
     public function recordLabel(Model $record): string
@@ -236,11 +287,43 @@ class MasterDataIndex extends Component
     }
 
     /**
+     * @return array<string, array<string, mixed>>
+     */
+    protected function sectionGroups(): array
+    {
+        return collect(MasterDataRegistry::sections())
+            ->groupBy('group', true)
+            ->map(fn (Collection $sections): array => $sections->all())
+            ->all();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function currentSection(): array
     {
         return MasterDataRegistry::section($this->section);
+    }
+
+    protected function requestedSection(): string
+    {
+        $requested = (string) request()->query('section', '');
+
+        if ($requested !== '') {
+            try {
+                MasterDataRegistry::section($requested);
+
+                return $requested;
+            } catch (\InvalidArgumentException) {
+            }
+        }
+
+        return MasterDataRegistry::defaultSection();
+    }
+
+    protected function isEditing(): bool
+    {
+        return filled($this->editingId);
     }
 
     protected function resolveRecord(string $recordId): Model
@@ -278,6 +361,32 @@ class MasterDataIndex extends Component
                 return [$field['name'] => $value ?? ''];
             })
             ->all();
+
+        $service = app(MasterDataService::class);
+        $this->modalRecordLabel = $service->recordLabel($this->section, $record);
+        $this->modalRecordMeta = $service->recordMeta($this->section, $record);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function payloadFromRecord(Model $record): array
+    {
+        return collect($this->currentSection()['fields'])
+            ->mapWithKeys(function (array $field) use ($record): array {
+                $value = $record->getAttribute($field['name']);
+
+                if ($field['type'] === 'checkbox') {
+                    return [$field['name'] => (bool) $value];
+                }
+
+                if ($field['type'] === 'date') {
+                    return [$field['name'] => $value?->format('Y-m-d')];
+                }
+
+                return [$field['name'] => $value];
+            })
+            ->all();
     }
 
     protected function resetForm(): void
@@ -295,10 +404,12 @@ class MasterDataIndex extends Component
                 }];
             })
             ->all();
+
+        $this->modalRecordLabel = null;
+        $this->modalRecordMeta = '';
     }
 
     /**
-     * @param  array<string, mixed>  $currentSection
      * @return array<string, Collection<int, object>>
      */
     protected function fieldOptions(): array
@@ -324,5 +435,25 @@ class MasterDataIndex extends Component
                 [['sort_order', 'asc'], ['name', 'asc']],
             ),
         ];
+    }
+
+    protected function flashSuccess(string $message): void
+    {
+        $this->bannerStyle = 'success';
+        $this->bannerMessage = $message;
+    }
+
+    protected function flashError(string $message): void
+    {
+        $this->bannerStyle = 'danger';
+        $this->bannerMessage = $message;
+    }
+
+    protected function firstValidationMessage(ValidationException $exception, string $fallback): string
+    {
+        return collect($exception->errors())
+            ->flatten()
+            ->map(fn ($message): string => (string) $message)
+            ->first() ?? $fallback;
     }
 }

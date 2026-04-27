@@ -35,6 +35,9 @@
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row">
+                    <a href="{{ route('foundation.public.show') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900">
+                        Profil Yayasan
+                    </a>
                     <a href="{{ route('ppdb.public.status', ['institution' => $institution->code, 'registration_number' => $registration->registration_number]) }}" class="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
                         Cek Status
                     </a>

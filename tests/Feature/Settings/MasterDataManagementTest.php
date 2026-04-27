@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Enums\Gender;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
+use App\Livewire\Settings\MasterDataForm;
 use App\Livewire\Settings\MasterDataIndex;
 use App\Livewire\Staff\Form as StaffForm;
 use App\Livewire\Students\Form as StudentForm;
@@ -50,34 +51,91 @@ class MasterDataManagementTest extends TestCase
             ->get(route('settings.master-data'))
             ->assertOk()
             ->assertSee('Master Data')
+            ->assertSee('Pilih kelompok pengaturan')
             ->assertSeeLivewire(MasterDataIndex::class);
     }
 
-    public function test_admin_can_create_and_update_master_data_record(): void
+    public function test_master_data_page_shows_submenu_for_the_selected_group(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data', ['section' => 'teacher_types']))
+            ->assertOk()
+            ->assertSee('Pilih submenu anggota')
+            ->assertSee('Jenis Staf')
+            ->assertSee('Jenis Guru')
+            ->assertDontSee('Kategori Inventaris');
+    }
+
+    public function test_authorized_user_can_open_master_data_create_page(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data.create', ['section' => 'staff_types']))
+            ->assertOk()
+            ->assertSee('Tambah Jenis Staf')
+            ->assertSee('Halaman ini khusus untuk create data referensi baru')
+            ->assertSeeLivewire(MasterDataForm::class);
+    }
+
+    public function test_authorized_user_can_open_master_data_edit_page(): void
+    {
+        $staffType = StaffType::query()->where('code', 'finance')->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data.edit', ['section' => 'staff_types', 'recordId' => $staffType->id]))
+            ->assertOk()
+            ->assertSee('Edit Jenis Staf')
+            ->assertSee('Halaman ini khusus untuk update record yang dipilih dari daftar')
+            ->assertSeeLivewire(MasterDataForm::class);
+    }
+
+    public function test_admin_can_create_and_update_master_data_record_from_modal(): void
     {
         $this->actingAs($this->admin);
 
-        Livewire::test(MasterDataIndex::class)
-            ->call('setSection', 'staff_types')
+        Livewire::withQueryParams(['section' => 'staff_types'])
+            ->test(MasterDataIndex::class)
+            ->call('openCreateModal')
+            ->assertSet('showFormModal', true)
             ->set('form.code', 'operator-lab')
             ->set('form.name', 'Operator Lab')
             ->set('form.sort_order', 90)
             ->set('form.is_active', true)
             ->call('save')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('showFormModal', false);
 
         $staffType = StaffType::query()->where('code', 'operator-lab')->firstOrFail();
 
-        Livewire::test(MasterDataIndex::class)
-            ->call('setSection', 'staff_types')
-            ->call('edit', $staffType->id)
+        Livewire::withQueryParams(['section' => 'staff_types'])
+            ->test(MasterDataIndex::class)
+            ->call('openEditModal', $staffType->id)
+            ->assertSet('showFormModal', true)
             ->set('form.name', 'Operator Laboratorium')
             ->call('save')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('showFormModal', false);
 
         $this->assertDatabaseHas('staff_types', [
             'id' => $staffType->id,
             'name' => 'Operator Laboratorium',
+        ]);
+    }
+
+    public function test_admin_can_toggle_master_data_status_from_list(): void
+    {
+        $staffType = StaffType::query()->where('code', 'finance')->firstOrFail();
+
+        $this->actingAs($this->admin);
+
+        Livewire::withQueryParams(['section' => 'staff_types'])
+            ->test(MasterDataIndex::class)
+            ->call('toggleStatus', $staffType->id)
+            ->assertHasNoErrors()
+            ->assertSet('bannerStyle', 'success');
+
+        $this->assertDatabaseHas('staff_types', [
+            'id' => $staffType->id,
+            'is_active' => false,
         ]);
     }
 
@@ -97,13 +155,14 @@ class MasterDataManagementTest extends TestCase
 
         $this->actingAs($this->admin);
 
-        Livewire::test(MasterDataIndex::class)
-            ->call('setSection', 'staff_types')
-            ->call('edit', $staffType->id)
-            ->set('form.is_active', false)
-            ->call('save')
+        Livewire::withQueryParams(['section' => 'staff_types'])
+            ->test(MasterDataIndex::class)
+            ->call('toggleStatus', $staffType->id)
             ->assertHasNoErrors()
-            ->assertSet('form.is_active', false)
+            ->assertSet('bannerStyle', 'success');
+
+        Livewire::withQueryParams(['section' => 'staff_types'])
+            ->test(MasterDataIndex::class)
             ->call('confirmDelete', $staffType->id)
             ->assertSet('showDeleteModal', true)
             ->call('deleteRecord')
@@ -126,8 +185,8 @@ class MasterDataManagementTest extends TestCase
 
         $this->actingAs($this->admin);
 
-        Livewire::test(MasterDataIndex::class)
-            ->call('setSection', 'inventory_categories')
+        Livewire::withQueryParams(['section' => 'inventory_categories'])
+            ->test(MasterDataIndex::class)
             ->call('confirmDelete', $category->id)
             ->assertSet('showDeleteModal', true)
             ->call('deleteRecord')
@@ -145,16 +204,15 @@ class MasterDataManagementTest extends TestCase
 
         $this->actingAs($this->admin);
 
-        Livewire::test(MasterDataIndex::class)
-            ->call('setSection', 'academic_years')
-            ->call('edit', $inactiveYear->id)
-            ->set('form.is_active', true)
-            ->call('save')
+        Livewire::withQueryParams(['section' => 'academic_years'])
+            ->test(MasterDataIndex::class)
+            ->call('toggleStatus', $inactiveYear->id)
             ->assertHasNoErrors()
-            ->call('edit', $inactiveYear->id)
-            ->set('form.is_active', false)
-            ->call('save')
-            ->assertHasErrors(['form.is_active']);
+            ->assertSet('bannerStyle', 'success')
+            ->call('toggleStatus', $inactiveYear->id)
+            ->assertHasNoErrors()
+            ->assertSet('bannerStyle', 'danger')
+            ->assertSee('Tahun ajaran aktif minimal satu.');
 
         $inactiveYear->refresh();
         $activeYear->refresh();

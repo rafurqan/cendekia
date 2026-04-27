@@ -3,12 +3,18 @@
 use App\Http\Controllers\Administration\InvoiceImportTemplateController;
 use App\Http\Controllers\Ppdb\PublicRegistrationController;
 use App\Http\Controllers\Ppdb\ShowPublicWebsiteController;
+use App\Http\Controllers\ShowFoundationWebsiteController;
+use App\Http\Controllers\ShowInstitutionProfileController;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Support\MasterData\MasterDataRegistry;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome');
+Route::get('/', ShowFoundationWebsiteController::class)
+    ->name('foundation.public.show');
+Route::get('instansi/{institution:code}', ShowInstitutionProfileController::class)
+    ->name('foundation.public.institution');
 Route::get('ppdb-site/{institution:code}', ShowPublicWebsiteController::class)
     ->name('ppdb.public.show');
 Route::get('ppdb-site/{institution:code}/pendaftaran', [PublicRegistrationController::class, 'show'])
@@ -211,6 +217,33 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     Route::view('settings/master-data', 'settings.master-data')
         ->middleware('can:settings.view')
         ->name('settings.master-data');
+
+    Route::get('settings/master-data/{section}/create', function (string $section) {
+        return view('settings.master-data-create', [
+            'sectionKey' => $section,
+            'sectionConfig' => MasterDataRegistry::section($section),
+        ]);
+    })
+        ->middleware('can:settings.update')
+        ->name('settings.master-data.create');
+
+    Route::get('settings/master-data/{section}/{recordId}/edit', function (string $section, string $recordId) {
+        return view('settings.master-data-edit', [
+            'sectionKey' => $section,
+            'sectionConfig' => MasterDataRegistry::section($section),
+            'recordId' => $recordId,
+        ]);
+    })
+        ->middleware('can:settings.update')
+        ->name('settings.master-data.edit');
+
+    Route::view('settings/foundation-profile', 'settings.foundation-profile')
+        ->middleware('can:settings.view')
+        ->name('settings.foundation-profile');
+
+    Route::view('settings/institution-profile', 'settings.institution-profile')
+        ->middleware('can:settings.view')
+        ->name('settings.institution-profile');
 
     Route::view('audit-logs', 'audit-logs.index')
         ->middleware('can:audit-logs.view')

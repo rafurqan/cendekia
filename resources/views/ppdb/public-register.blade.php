@@ -37,6 +37,9 @@
                             </div>
                         </div>
 
+                        <a href="{{ route('foundation.public.show') }}" class="inline-flex items-center justify-center rounded-2xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15">
+                            Profil Yayasan
+                        </a>
                         <a href="{{ route('ppdb.public.show', $institution->code) }}" class="inline-flex items-center justify-center rounded-2xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15">
                             Kembali ke Website PPDB
                         </a>

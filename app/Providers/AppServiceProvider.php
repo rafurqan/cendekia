@@ -6,6 +6,8 @@ use App\Contracts\PublishesTemporaryPasswordResetMessages;
 use App\Enums\UserIdentityType;
 use App\Events\ActivityOccurred;
 use App\Listeners\PersistAuditLog;
+use App\Models\FoundationProfile;
+use App\Models\InstitutionProfile;
 use App\Models\PpdbRegistration;
 use App\Models\PpdbRegistrationPayment;
 use App\Models\PpdbWebSetting;
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
             UserIdentityType::morphMap(),
             [
                 'user' => User::class,
+                'foundation-profile' => FoundationProfile::class,
+                'institution-profile' => InstitutionProfile::class,
                 'ppdb-web-setting' => PpdbWebSetting::class,
                 'ppdb-registration' => PpdbRegistration::class,
                 'ppdb-registration-payment' => PpdbRegistrationPayment::class,

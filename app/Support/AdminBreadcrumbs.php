@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\MasterData\MasterDataRegistry;
 use Illuminate\Support\Str;
 
 class AdminBreadcrumbs
@@ -82,7 +83,17 @@ class AdminBreadcrumbs
             'users.index' => self::moduleTrail('Sistem', 'Pengguna'),
             'roles.index' => self::moduleTrail('Sistem', 'Role'),
             'permissions.index' => self::moduleTrail('Sistem', 'Permission'),
+            'settings.foundation-profile' => self::moduleTrail('Sistem', 'Profil Yayasan'),
+            'settings.institution-profile' => self::moduleTrail('Sistem', 'Profil Instansi'),
             'settings.master-data' => self::moduleTrail('Sistem', 'Master Data'),
+            'settings.master-data.create' => [
+                ...self::moduleTrail('Sistem', 'Master Data', self::masterDataIndexUrl()),
+                self::current('Tambah '.self::masterDataSectionLabel()),
+            ],
+            'settings.master-data.edit' => [
+                ...self::moduleTrail('Sistem', 'Master Data', self::masterDataIndexUrl()),
+                self::current('Edit '.self::masterDataSectionLabel()),
+            ],
             'audit-logs.index' => self::moduleTrail('Sistem', 'Audit Log'),
             default => [
                 self::link('Dashboard', route('dashboard', absolute: false)),
@@ -149,5 +160,19 @@ class AdminBreadcrumbs
             'label' => $label,
             'url' => null,
         ];
+    }
+
+    protected static function masterDataIndexUrl(): string
+    {
+        return route('settings.master-data', [
+            'section' => request()->route('section'),
+        ], absolute: false);
+    }
+
+    protected static function masterDataSectionLabel(): string
+    {
+        $section = (string) request()->route('section');
+
+        return MasterDataRegistry::section($section)['label'];
     }
 }

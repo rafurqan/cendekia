@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'code',
@@ -52,6 +53,14 @@ class StaffInstitution extends Model
     public function academicSchedules(): HasMany
     {
         return $this->hasMany(AcademicSchedule::class, 'institution_id');
+    }
+
+    /**
+     * @return HasOne<InstitutionProfile, $this>
+     */
+    public function institutionProfile(): HasOne
+    {
+        return $this->hasOne(InstitutionProfile::class, 'institution_id');
     }
 
     #[Scope]

@@ -54,6 +54,40 @@ class AdminNavigationStateTest extends TestCase
         $this->assertTrue($features->get('Master Data')['is_current']);
     }
 
+    public function test_system_navigation_marks_master_data_form_routes_as_current(): void
+    {
+        $systemModule = $this->module('system', 'settings.master-data.create');
+        $features = collect($systemModule['features'])->keyBy('label');
+
+        $this->assertTrue($features->has('Master Data'));
+        $this->assertTrue($features->get('Master Data')['is_current']);
+
+        $systemModule = $this->module('system', 'settings.master-data.edit');
+        $features = collect($systemModule['features'])->keyBy('label');
+
+        $this->assertTrue($features->get('Master Data')['is_current']);
+    }
+
+    public function test_system_navigation_marks_foundation_profile_route_as_current(): void
+    {
+        $systemModule = $this->module('system', 'settings.foundation-profile');
+        $features = collect($systemModule['features'])->keyBy('label');
+
+        $this->assertTrue($features->has('Profil Yayasan'));
+        $this->assertTrue($features->get('Profil Yayasan')['is_current']);
+        $this->assertStringEndsWith('/settings/foundation-profile', AdminNavigation::itemUrl($features->get('Profil Yayasan')));
+    }
+
+    public function test_system_navigation_marks_institution_profile_route_as_current(): void
+    {
+        $systemModule = $this->module('system', 'settings.institution-profile');
+        $features = collect($systemModule['features'])->keyBy('label');
+
+        $this->assertTrue($features->has('Profil Instansi'));
+        $this->assertTrue($features->get('Profil Instansi')['is_current']);
+        $this->assertStringEndsWith('/settings/institution-profile', AdminNavigation::itemUrl($features->get('Profil Instansi')));
+    }
+
     public function test_academic_navigation_keeps_built_routes_and_ocr_reference_items_visible(): void
     {
         $academicModule = $this->module('academic', 'academic.attendances.subjects');
