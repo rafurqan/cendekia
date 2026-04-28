@@ -18,18 +18,14 @@
             </div>
 
             <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_160px]">
-                <div>
-                    <label for="permission-search" class="mb-2 block text-sm font-medium text-slate-700">Cari permission</label>
-                    <input
-                        id="permission-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="Contoh: users, dashboard"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="{{ $tableLoadingTargets }}"
-                    >
-                </div>
+                <x-admin.search-input
+                    id="permission-search"
+                    label="Cari permission"
+                    placeholder="Contoh: users, dashboard"
+                    wire:model.live.debounce.300ms="search"
+                    wire:loading.attr="disabled"
+                    wire:target="{{ $tableLoadingTargets }}"
+                />
 
                 <div>
                     <label for="permission-group" class="mb-2 block text-sm font-medium text-slate-700">Group</label>

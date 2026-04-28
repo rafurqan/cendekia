@@ -26,13 +26,14 @@
                 </div>
 
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <input
+                    <x-admin.search-input
+                        id="invoice-payment-search"
+                        label="Cari"
                         wire:model.live.debounce.300ms="search"
                         placeholder="Cari invoice, metode, catatan"
-                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
                         wire:target="{{ $tableLoadingTargets }}"
-                    >
+                    />
 
                     <select
                         wire:model.live="perPage"
@@ -103,13 +104,14 @@
                                     @if ($canManagePayments)
                                         <td class="px-6 py-4 align-top text-right">
                                             @if (blank($payment->voided_at))
-                                                <button
-                                                    type="button"
-                                                    wire:click="confirmVoidPayment('{{ $payment->id }}')"
-                                                    class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
-                                                >
-                                                    Batalkan
-                                                </button>
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action
+                                                        variant="danger"
+                                                        icon="trash"
+                                                        label="Batalkan"
+                                                        wire:click="confirmVoidPayment('{{ $payment->id }}')"
+                                                    />
+                                                </x-admin.record-actions>
                                             @else
                                                 <span class="text-xs text-slate-400">Terkunci</span>
                                             @endif

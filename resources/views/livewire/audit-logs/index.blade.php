@@ -18,18 +18,14 @@
             </div>
 
             <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_160px]">
-                <div>
-                    <label for="audit-search" class="mb-2 block text-sm font-medium text-slate-700">Cari aktivitas</label>
-                    <input
-                        id="audit-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="Contoh: users.created, login"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="{{ $tableLoadingTargets }}"
-                    >
-                </div>
+                <x-admin.search-input
+                    id="audit-search"
+                    label="Cari aktivitas"
+                    placeholder="Contoh: users.created, login"
+                    wire:model.live.debounce.300ms="search"
+                    wire:loading.attr="disabled"
+                    wire:target="{{ $tableLoadingTargets }}"
+                />
 
                 <div>
                     <label for="audit-category" class="mb-2 block text-sm font-medium text-slate-700">Kategori</label>

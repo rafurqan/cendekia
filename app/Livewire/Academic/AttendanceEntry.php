@@ -103,6 +103,7 @@ class AttendanceEntry extends Component
 
     public function updatingInstitutionFilter(): void
     {
+        $this->classroomFilter = '';
         $this->scheduleFilter = '';
         $this->resetEntryState();
     }
@@ -158,7 +159,8 @@ class AttendanceEntry extends Component
     protected function classrooms()
     {
         return Classroom::query()
-            ->with(['academicYear', 'gradeLevel', 'major'])
+            ->with(['institution', 'template', 'academicYear', 'gradeLevel', 'major'])
+            ->when($this->institutionFilter !== '', fn (Builder $query) => $query->where('institution_id', $this->institutionFilter))
             ->when($this->academicYearFilter !== '', fn (Builder $query) => $query->where('academic_year_id', $this->academicYearFilter))
             ->active()
             ->orderBy('sort_order')

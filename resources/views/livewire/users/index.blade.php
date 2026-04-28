@@ -45,18 +45,15 @@
                 </div>
 
                 <div class="mt-5 grid gap-3 lg:grid-cols-4">
-                    <div class="lg:col-span-1">
-                        <label for="user-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
-                        <input
-                            id="user-search"
-                            type="text"
-                            wire:model.live.debounce.300ms="search"
-                            placeholder="Nama atau email"
-                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                            wire:loading.attr="disabled"
-                            wire:target="{{ $tableLoadingTargets }}"
-                        >
-                    </div>
+                    <x-admin.search-input
+                        id="user-search"
+                        label="Cari"
+                        placeholder="Nama atau email"
+                        container-class="lg:col-span-1"
+                        wire:model.live.debounce.300ms="search"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    />
 
                     <div>
                         <label for="status-filter" class="mb-2 block text-sm font-medium text-slate-700">Status</label>
@@ -163,13 +160,15 @@
                                         </td>
                                         <td class="px-6 py-4 text-right">
                                             @can(\App\Enums\PermissionName::UsersUpdate->value)
-                                                <button
-                                                    type="button"
-                                                    wire:click="editUser('{{ $user->id }}')"
-                                                    class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                                                >
-                                                    Edit
-                                                </button>
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action
+                                                        icon="edit"
+                                                        label="Edit"
+                                                        wire:click="editUser('{{ $user->id }}')"
+                                                        title="Edit pengguna"
+                                                        aria-label="Edit pengguna {{ $user->name }}"
+                                                    />
+                                                </x-admin.record-actions>
                                             @endcan
                                         </td>
                                     </tr>

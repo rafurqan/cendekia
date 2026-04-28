@@ -246,6 +246,11 @@ class Form extends Component
         $this->classroomId = '';
     }
 
+    public function updatingInstitutionId(): void
+    {
+        $this->classroomId = '';
+    }
+
     public function updatingGradeLevelId(): void
     {
         $this->classroomId = '';
@@ -460,6 +465,7 @@ class Form extends Component
     {
         return MasterDataSelectOptions::forQuery(
             Classroom::query()
+                ->when($this->institutionId !== '', fn ($query) => $query->where('institution_id', $this->institutionId))
                 ->when($this->academicYearId !== '', fn ($query) => $query->where('academic_year_id', $this->academicYearId))
                 ->when($this->gradeLevelId !== '', fn ($query) => $query->where('grade_level_id', $this->gradeLevelId))
                 ->when($this->majorId !== '', fn ($query) => $query->where(function ($classroomQuery): void {

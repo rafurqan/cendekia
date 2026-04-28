@@ -66,6 +66,17 @@ class MasterDataManagementTest extends TestCase
             ->assertDontSee('Kategori Inventaris');
     }
 
+    public function test_master_data_academic_group_no_longer_shows_legacy_classroom_section(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data', ['section' => 'academic_years']))
+            ->assertOk()
+            ->assertSee('Tahun Ajaran')
+            ->assertSee('Tingkat')
+            ->assertSee('Jurusan')
+            ->assertDontSee('Dipakai form siswa dan modul akademik.');
+    }
+
     public function test_authorized_user_can_open_master_data_create_page(): void
     {
         $this->actingAs($this->admin)
@@ -86,6 +97,19 @@ class MasterDataManagementTest extends TestCase
             ->assertSee('Edit Jenis Staf')
             ->assertSee('Halaman ini khusus untuk update record yang dipilih dari daftar')
             ->assertSeeLivewire(MasterDataForm::class);
+    }
+
+    public function test_legacy_master_data_classroom_routes_are_not_available_anymore(): void
+    {
+        $classroom = Classroom::query()->where('code', '7-a')->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data.create', ['section' => 'classrooms']))
+            ->assertNotFound();
+
+        $this->actingAs($this->admin)
+            ->get(route('settings.master-data.edit', ['section' => 'classrooms', 'recordId' => $classroom->id]))
+            ->assertNotFound();
     }
 
     public function test_admin_can_create_and_update_master_data_record_from_modal(): void
@@ -250,7 +274,7 @@ class MasterDataManagementTest extends TestCase
         $classroom->update(['is_active' => false]);
 
         $student = Student::query()->create([
-            'institution_id' => StaffInstitution::query()->firstOrFail()->id,
+            'institution_id' => $classroom->institution_id,
             'academic_year_id' => $academicYear->id,
             'grade_level_id' => $gradeLevel->id,
             'major_id' => null,

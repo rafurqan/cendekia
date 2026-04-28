@@ -4,12 +4,8 @@ namespace App\Livewire\Settings;
 
 use App\Enums\PermissionName;
 use App\Livewire\Concerns\InteractsWithPerPage;
-use App\Models\AcademicYear;
-use App\Models\GradeLevel;
-use App\Models\Major;
 use App\Services\MasterDataService;
 use App\Support\MasterData\MasterDataRegistry;
-use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -70,10 +66,6 @@ class MasterDataIndex extends Component
 
         /** @var Builder $query */
         $query = $modelClass::query();
-
-        if ($this->section === 'classrooms') {
-            $query->with(['academicYear', 'gradeLevel', 'major']);
-        }
 
         $query
             ->when($this->search !== '', function (Builder $builder) use ($currentSection): void {
@@ -333,10 +325,6 @@ class MasterDataIndex extends Component
         /** @var Model $record */
         $record = $modelClass::query()->findOrFail($recordId);
 
-        if ($this->section === 'classrooms') {
-            $record->loadMissing(['academicYear', 'gradeLevel', 'major']);
-        }
-
         return $record;
     }
 
@@ -414,27 +402,7 @@ class MasterDataIndex extends Component
      */
     protected function fieldOptions(): array
     {
-        if ($this->section !== 'classrooms') {
-            return [];
-        }
-
-        return [
-            'academic_year_id' => MasterDataSelectOptions::forQuery(
-                AcademicYear::query(),
-                $this->form['academic_year_id'] ?? null,
-                [['start_date', 'desc']],
-            ),
-            'grade_level_id' => MasterDataSelectOptions::forQuery(
-                GradeLevel::query(),
-                $this->form['grade_level_id'] ?? null,
-                [['sort_order', 'asc'], ['name', 'asc']],
-            ),
-            'major_id' => MasterDataSelectOptions::forQuery(
-                Major::query(),
-                $this->form['major_id'] ?? null,
-                [['sort_order', 'asc'], ['name', 'asc']],
-            ),
-        ];
+        return [];
     }
 
     protected function flashSuccess(string $message): void

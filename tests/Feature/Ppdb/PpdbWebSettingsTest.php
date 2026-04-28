@@ -392,7 +392,7 @@ class PpdbWebSettingsTest extends TestCase
         $this->seedBaseData();
         $this->seed(StudentDummySeeder::class);
 
-        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $institution = StaffInstitution::query()->where('code', 'madrasah')->firstOrFail();
 
         $response = $this->get(route('ppdb.public.show', $institution->code));
 

@@ -18,13 +18,14 @@
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                    <input
+                    <x-admin.search-input
+                        id="inventory-search"
+                        label="Cari"
                         wire:model.live.debounce.300ms="search"
                         placeholder="Cari barang"
-                        class="rounded-xl border-slate-300 text-sm shadow-sm"
                         wire:loading.attr="disabled"
                         wire:target="{{ $tableLoadingTargets }}"
-                    >
+                    />
 
                     <select
                         wire:model.live="categoryFilter"
@@ -72,14 +73,10 @@
                                     <td class="px-6 py-4">{{ $item->stock }}</td>
                                     <td class="px-6 py-4">{{ $item->location ?: '-' }}</td>
                                     <td class="px-6 py-4 text-right">
-                                        <div class="flex justify-end gap-2">
-                                            <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="editItem('{{ $item->id }}')">
-                                                Edit
-                                            </x-admin.action-button>
-                                            <x-admin.action-button type="button" size="sm" variant="danger-outline" wire:click="deleteItem('{{ $item->id }}')">
-                                                Hapus
-                                            </x-admin.action-button>
-                                        </div>
+                                        <x-admin.record-actions class="justify-end">
+                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editItem('{{ $item->id }}')" />
+                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="deleteItem('{{ $item->id }}')" />
+                                        </x-admin.record-actions>
                                     </td>
                                 </tr>
                             @empty

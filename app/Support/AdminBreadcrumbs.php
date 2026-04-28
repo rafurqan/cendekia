@@ -42,6 +42,10 @@ class AdminBreadcrumbs
             'finance.transactions.index' => self::moduleTrail('Keuangan', 'Transaksi'),
             'academic.index' => self::moduleTrail('Akademik', 'Ringkasan'),
             'academic.classes.index' => self::moduleTrail('Akademik', 'Kelas'),
+            'academic.classes.students' => [
+                ...self::moduleTrail('Akademik', 'Kelas', route('academic.classes.index', ['tab' => 'instances'], absolute: false)),
+                self::current('Penempatan Siswa'),
+            ],
             'academic.subjects.index' => self::moduleTrail('Akademik', 'Mata Pelajaran'),
             'academic.schedules.index' => self::moduleTrail('Akademik', 'Jadwal'),
             'academic.activity-attendances.index' => self::moduleTrail('Akademik', 'Presensi Kegiatan'),

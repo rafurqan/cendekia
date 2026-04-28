@@ -40,10 +40,14 @@
             </div>
 
             <div class="mt-4 grid gap-3 md:grid-cols-4">
-                <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari judul / nomor"
-                    class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                <x-admin.search-input
+                    id="invoice-search"
+                    label="Cari"
+                    placeholder="Cari judul / nomor"
+                    wire:model.live.debounce.300ms="search"
                     wire:loading.attr="disabled"
-                    wire:target="{{ $tableLoadingTargets }}">
+                    wire:target="{{ $tableLoadingTargets }}"
+                />
                 <select wire:model.live="statusFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua status</option>@foreach($statuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
                 <select wire:model.live="institutionFilter" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}"><option value="">Semua instansi</option>@foreach($institutionFilters as $institution)<option value="{{ $institution->id }}">{{ $institution->name }}</option>@endforeach</select>
                 <select wire:model.live="perPage" class="rounded-xl border-slate-300 text-sm shadow-sm" wire:loading.attr="disabled" wire:target="{{ $tableLoadingTargets }}">@foreach($perPageOptions as $option)<option value="{{ $option }}">{{ $option }} / halaman</option>@endforeach</select>
@@ -65,11 +69,11 @@
                                     <td class="px-6 py-4">{{ $invoice->due_date?->format('d M Y') ?? '-' }}</td>
                                     <td class="px-6 py-4 text-right">
                                         @can(\App\Enums\PermissionName::AdministrationInvoicesManage->value)
-                                            <div class="flex justify-end gap-2">
-                                                <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="openPaymentForm('{{ $invoice->id }}')">Pembayaran</x-admin.action-button>
-                                                <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="edit('{{ $invoice->id }}')">Edit</x-admin.action-button>
-                                                <x-admin.action-button type="button" size="sm" variant="danger-outline" wire:click="delete('{{ $invoice->id }}')">Hapus</x-admin.action-button>
-                                            </div>
+                                            <x-admin.record-actions class="justify-end">
+                                                <x-admin.record-action icon="view" label="Bayar" wire:click="openPaymentForm('{{ $invoice->id }}')" />
+                                                <x-admin.record-action icon="edit" label="Edit" wire:click="edit('{{ $invoice->id }}')" />
+                                                <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="delete('{{ $invoice->id }}')" />
+                                            </x-admin.record-actions>
                                         @endcan
                                     </td>
                                 </tr>

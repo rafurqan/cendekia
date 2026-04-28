@@ -14,9 +14,7 @@
                 <p class="mt-1 text-sm text-slate-500">Pilih tahun ajaran, kelas, semester, dan status rapor.</p>
             </div>
 
-            <button type="button" wire:click="resetFilters" class="inline-flex w-fit items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900">
-                Reset Filter
-            </button>
+            <x-admin.filter-reset-button action="resetFilters" />
         </div>
 
         <div class="grid gap-4 p-6 lg:grid-cols-4">

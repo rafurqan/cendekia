@@ -128,18 +128,14 @@
     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="border-b border-slate-200 px-6 py-5">
             <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
-                <div>
-                    <label for="master-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
-                    <input
-                        id="master-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="Cari data master"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="{{ $tableLoadingTargets }}"
-                    >
-                </div>
+                <x-admin.search-input
+                    id="master-search"
+                    label="Cari"
+                    placeholder="Cari data master"
+                    wire:model.live.debounce.300ms="search"
+                    wire:loading.attr="disabled"
+                    wire:target="{{ $tableLoadingTargets }}"
+                />
 
                 <div>
                     <label for="master-per-page" class="mb-2 block text-sm font-medium text-slate-700">Per halaman</label>
@@ -193,21 +189,23 @@
                                         </div>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        wire:click="openEditModal('{{ $record->id }}')"
-                                        class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                                    >
-                                        Edit
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        wire:click="confirmDelete('{{ $record->id }}')"
-                                        class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-50"
-                                    >
-                                        Hapus
-                                    </button>
+                                    <x-admin.record-actions>
+                                        <x-admin.record-action
+                                            icon="edit"
+                                            label="Edit"
+                                            wire:click="openEditModal('{{ $record->id }}')"
+                                            title="Edit master data"
+                                            aria-label="Edit master data {{ $record->name }}"
+                                        />
+                                        <x-admin.record-action
+                                            variant="danger"
+                                            icon="trash"
+                                            label="Hapus"
+                                            wire:click="confirmDelete('{{ $record->id }}')"
+                                            title="Hapus master data"
+                                            aria-label="Hapus master data {{ $record->name }}"
+                                        />
+                                    </x-admin.record-actions>
                                 </div>
                             @endif
                         </div>

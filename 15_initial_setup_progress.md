@@ -2,7 +2,7 @@
 
 > **Phase:** Core foundation setup
 > **Status:** In progress
-> **Last Updated:** 2026-04-26
+> **Last Updated:** 2026-04-27
 
 ---
 
@@ -718,8 +718,20 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - kelas
   - guru
   - hari
+- halaman `Akademik > Jadwal` sekarang juga menyediakan pagination operasional agar daftar slot mingguan tetap aman dipakai saat data bertambah
+- halaman `Akademik > Jadwal` sekarang sudah punya modal create/edit, toggle status, dan delete aman untuk slot jadwal
+- create jadwal sekarang wajib mengacu ke `Kelas Tahun Ajaran`, lalu sistem menurunkan relasi instansi dan tahun ajaran dari kelas terpilih agar data tidak tercampur
+- halaman `Akademik > Jadwal` sekarang dapat dibuka dengan query konteks `institution`, `year`, `classroom`, dan `create=1` untuk langsung membuka form tambah jadwal pada kelas tahun ajaran tertentu
+- tabel `Akademik > Kelas > Kelas Tahun Ajaran` sekarang memiliki aksi `Tambah Jadwal` agar admin bisa langsung mengatur mapel, guru, hari, dan jam dari baris kelas yang dipilih
+- form tambah jadwal sekarang menampilkan pilihan kelas tahun ajaran tanpa mewajibkan instansi dipilih lebih dulu; setelah kelas dipilih, instansi dan tahun ajaran otomatis mengikuti kelas tersebut
+- pilihan mata pelajaran dan guru pada form tambah jadwal sekarang dipaksa refresh berdasarkan kelas terpilih, serta menampilkan pesan jika master mapel/guru untuk konteks kelas tersebut memang belum tersedia
+- edit jadwal sengaja mengunci relasi instansi, tahun ajaran, dan kelas; popup edit dipakai hanya untuk memperbarui mapel, guru, hari, jam, ruang, catatan, urutan, dan status
+- pilihan mapel saat create/edit sekarang mengikuti konteks instansi, tingkat, dan jurusan dari kelas yang dipilih
+- sistem sekarang menolak bentrok jadwal pada:
+  - kelas yang sama di jam yang beririsan
+  - guru yang sama di jam yang beririsan
+- delete aman untuk jadwal sekarang ditolak jika slot tersebut sudah dipakai oleh presensi guru mapel
 - halaman `Akademik > Ringkasan` sekarang ikut menampilkan jumlah jadwal mingguan dan cuplikan jadwal pelajaran aktif
-- workflow CRUD/input jadwal belum dibuat; milestone ini adalah fondasi data dan halaman baca/filter yang siap diperluas
 
 ### 41. Akademik Input Presensi
 - route `Akademik > Input Presensi` tersedia pada `/academic/attendances/input`
@@ -789,3 +801,46 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
   - halaman menampilkan data seeded khusus, bukan halaman gabungan kosong
   - sidebar active state untuk route OCR tersisa tidak saling menangkap
   - seeder baseline membuat event, tugas, dan rapor contoh
+
+### 43. Akademik Instansi dan Fondasi Relasi Kelas
+- fondasi akademik sekarang dipisah lebih tegas antara:
+  - `classroom_templates` sebagai master kelas per instansi
+  - `classrooms` sebagai kelas aktif per tahun ajaran
+  - `student_classroom_assignments` sebagai histori penempatan siswa per tahun ajaran dan kelas
+- tabel `classrooms` sekarang menyimpan `institution_id` dan `classroom_template_id` agar nama/kode kelas yang sama tidak bercampur antar instansi
+- alur penempatan siswa sekarang ikut tersinkron saat create/update siswa melalui `StudentManagementService`
+- seed master data siswa sekarang membuat:
+  - master kelas `7A` dan `8A` untuk instansi SMP
+  - master kelas `10 IPA 1` dan `10 IPS 1` untuk instansi SMA
+  - kelas aktif tahun ajaran `2026/2027` yang tertaut ke master kelas masing-masing
+  - histori `student_classroom_assignments` untuk data siswa contoh
+- seed guru akademik dan seeder akademik sekarang diarahkan ke instansi yang sama dengan kelas akademik `10 IPA 1`, sehingga relasi mapel, jadwal, presensi, dan rapor tidak lagi lintas-instansi secara tidak sengaja
+- halaman baca/filter akademik (`Kelas`, `Mata Pelajaran`, `Jadwal`, `Tugas`, `Presensi`) sekarang membuka filter instansi dalam keadaan netral (`semua instansi`) agar data tidak tampak kosong saat instansi aktif pertama tidak memiliki data akademik
+- milestone ini tidak lagi berhenti di fondasi data saja; `Akademik > Kelas` sekarang sudah punya dua mode kerja yang operasional:
+  - `Master Kelas Instansi` dengan modal create/edit, toggle status, dan delete aman bila belum dipakai
+  - `Kelas Tahun Ajaran` dengan modal create/edit, toggle status, dan delete aman bila belum dipakai
+- pembentukan `Kelas Tahun Ajaran` sekarang wajib memilih `Master Kelas`, lalu sistem mewariskan `institution_id`, `grade_level_id`, dan `major_id` dari master agar relasi tidak tercampur
+- edit `Kelas Tahun Ajaran` sengaja mengunci relasi instansi, tahun ajaran, dan master kelas; yang bisa diubah dari popup edit adalah data operasional seperti nama, kode, urutan tampil, dan status
+- dari baris `Kelas Tahun Ajaran`, admin sekarang bisa masuk langsung ke form tambah jadwal kelas tersebut; ini menegaskan urutan kerja kelas tahun ajaran -> jadwal mapel/guru -> penempatan siswa
+- delete aman sekarang dibedakan:
+  - master kelas ditolak jika sudah dipakai kelas tahun ajaran, penempatan siswa, atau jadwal
+  - kelas tahun ajaran ditolak jika sudah dipakai siswa, histori penempatan, jadwal, presensi, tugas, atau rapor
+- pekerjaan lanjutan untuk domain akademik saat ini tersisa terutama pada manajemen penempatan siswa per kelas/tahun ajaran dan workflow akademik lanjutan di atas fondasi jadwal yang sekarang sudah operasional
+
+### 44. Akademik Penempatan Siswa Kelas Tahun Ajaran
+- route `Akademik > Kelas > Penempatan Siswa` tersedia pada `/academic/classes/{classroom}/students`
+- dari tab `Kelas Tahun Ajaran`, admin sekarang memiliki aksi `Atur Siswa` untuk membuka halaman penempatan siswa khusus kelas tersebut
+- tab `Kelas Tahun Ajaran` sekarang menampilkan panel khusus `Penempatan siswa per kelas tahun ajaran` dengan dropdown kelas dan tombol `Atur Penempatan Siswa`, sehingga workflow penempatan tidak tersembunyi di kolom aksi tabel
+- kolom `Siswa` pada tabel kelas tahun ajaran sekarang menjadi entry point langsung ke halaman penempatan siswa untuk kelas tersebut
+- halaman penempatan siswa dibuat sebagai halaman terpisah, bukan popup, karena workflow ini bersifat bulk dan perlu ruang untuk daftar siswa aktif, pencarian kandidat, tanggal mulai/selesai, dan catatan histori
+- halaman penempatan menampilkan konteks tetap:
+  - instansi
+  - tahun ajaran
+  - kelas
+  - tingkat
+  - jurusan
+- admin dapat memilih beberapa siswa dari instansi yang sama lalu menempatkannya ke kelas tahun ajaran terpilih
+- saat siswa ditempatkan, sistem memperbarui `students.academic_year_id`, `students.grade_level_id`, `students.classroom_id`, dan `students.major_id` mengikuti kelas target
+- histori `student_classroom_assignments` tetap disimpan; penempatan aktif lama dinonaktifkan ketika siswa dipindah ke kelas lain
+- admin dapat mengeluarkan siswa dari kelas aktif; histori penempatan ditutup dengan tanggal keluar dan data siswa dilepas dari `classroom_id`
+- halaman ini menjadi langkah operasional setelah pembentukan kelas tahun ajaran dan sebelum workflow lanjutan seperti presensi harian siswa, rapor, dan kenaikan kelas

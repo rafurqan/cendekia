@@ -4,10 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\ClassroomTemplate;
 use App\Models\DormRoom;
 use App\Models\GradeLevel;
 use App\Models\Major;
 use App\Models\Occupation;
+use App\Models\StaffInstitution;
 use App\Models\StudentTag;
 use Illuminate\Database\Seeder;
 
@@ -58,6 +60,8 @@ class StudentMasterDataSeeder extends Seeder
         }
 
         $references = [
+            'madrasah_institution_id' => StaffInstitution::query()->where('code', 'madrasah')->valueOrFail('id'),
+            'boarding_school_institution_id' => StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'),
             'academic_year_active_id' => AcademicYear::query()->where('name', '2026/2027')->valueOrFail('id'),
             'grade_7_id' => GradeLevel::query()->where('code', '7')->valueOrFail('id'),
             'grade_8_id' => GradeLevel::query()->where('code', '8')->valueOrFail('id'),
@@ -66,10 +70,32 @@ class StudentMasterDataSeeder extends Seeder
             'major_social_id' => Major::query()->where('code', 'social')->valueOrFail('id'),
         ];
 
-        foreach ($this->classrooms($references) as $record) {
-            Classroom::query()->firstOrCreate(
-                ['code' => $record['code']],
+        foreach ($this->classroomTemplates($references) as $record) {
+            ClassroomTemplate::query()->firstOrCreate(
+                [
+                    'institution_id' => $record['institution_id'],
+                    'code' => $record['code'],
+                ],
                 $record,
+            );
+        }
+
+        foreach ($this->classrooms($references) as $record) {
+            $template = ClassroomTemplate::query()
+                ->where('institution_id', $record['institution_id'])
+                ->where('code', $record['code'])
+                ->firstOrFail();
+
+            Classroom::query()->firstOrCreate(
+                [
+                    'institution_id' => $record['institution_id'],
+                    'academic_year_id' => $record['academic_year_id'],
+                    'code' => $record['code'],
+                ],
+                [
+                    ...$record,
+                    'classroom_template_id' => $template->id,
+                ],
             );
         }
     }
@@ -164,10 +190,57 @@ class StudentMasterDataSeeder extends Seeder
      * @param  array<string, string>  $references
      * @return array<int, array<string, mixed>>
      */
+    protected function classroomTemplates(array $references): array
+    {
+        return [
+            [
+                'institution_id' => $references['madrasah_institution_id'],
+                'grade_level_id' => $references['grade_7_id'],
+                'major_id' => null,
+                'code' => '7-a',
+                'name' => '7A',
+                'sort_order' => 10,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['madrasah_institution_id'],
+                'grade_level_id' => $references['grade_8_id'],
+                'major_id' => null,
+                'code' => '8-a',
+                'name' => '8A',
+                'sort_order' => 20,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'grade_level_id' => $references['grade_10_id'],
+                'major_id' => $references['major_science_id'],
+                'code' => '10-ipa-1',
+                'name' => '10 IPA 1',
+                'sort_order' => 30,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'grade_level_id' => $references['grade_10_id'],
+                'major_id' => $references['major_social_id'],
+                'code' => '10-ips-1',
+                'name' => '10 IPS 1',
+                'sort_order' => 40,
+                'is_active' => true,
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $references
+     * @return array<int, array<string, mixed>>
+     */
     protected function classrooms(array $references): array
     {
         return [
             [
+                'institution_id' => $references['madrasah_institution_id'],
                 'academic_year_id' => $references['academic_year_active_id'],
                 'grade_level_id' => $references['grade_7_id'],
                 'major_id' => null,
@@ -177,6 +250,7 @@ class StudentMasterDataSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'institution_id' => $references['madrasah_institution_id'],
                 'academic_year_id' => $references['academic_year_active_id'],
                 'grade_level_id' => $references['grade_8_id'],
                 'major_id' => null,
@@ -186,6 +260,7 @@ class StudentMasterDataSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'institution_id' => $references['boarding_school_institution_id'],
                 'academic_year_id' => $references['academic_year_active_id'],
                 'grade_level_id' => $references['grade_10_id'],
                 'major_id' => $references['major_science_id'],
@@ -195,6 +270,7 @@ class StudentMasterDataSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'institution_id' => $references['boarding_school_institution_id'],
                 'academic_year_id' => $references['academic_year_active_id'],
                 'grade_level_id' => $references['grade_10_id'],
                 'major_id' => $references['major_social_id'],

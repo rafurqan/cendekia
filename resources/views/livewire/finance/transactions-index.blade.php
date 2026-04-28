@@ -140,13 +140,14 @@
                         @endforeach
                     </select>
 
-                    <input
+                    <x-admin.search-input
+                        id="finance-transaction-search"
+                        label="Cari"
                         wire:model.live.debounce.300ms="search"
                         placeholder="Cari jurnal"
-                        class="rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                         wire:loading.attr="disabled"
                         wire:target="{{ $tableLoadingTargets }}"
-                    >
+                    />
 
                     <select
                         wire:model.live="perPage"

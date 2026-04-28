@@ -14,6 +14,7 @@ use App\Models\Occupation;
 use App\Models\ParentProfile;
 use App\Models\StaffInstitution;
 use App\Models\Student;
+use App\Models\StudentClassroomAssignment;
 use App\Models\StudentGuardian;
 use App\Models\StudentTag;
 use Illuminate\Database\Seeder;
@@ -38,6 +39,7 @@ class StudentDummySeeder extends Seeder
                 $record,
             );
 
+            $this->syncClassroomAssignment($student);
             $this->syncCard($student, $cardNumber, $cardUid);
             $this->syncTags($student, $tagCodes);
             $this->syncGuardian($student, GuardianRelation::Father, $father);
@@ -51,12 +53,21 @@ class StudentDummySeeder extends Seeder
     protected function references(): array
     {
         return [
-            'school_institution_id' => StaffInstitution::query()->where('code', 'school')->valueOrFail('id'),
+            'madrasah_institution_id' => StaffInstitution::query()->where('code', 'madrasah')->valueOrFail('id'),
+            'boarding_school_institution_id' => StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'),
             'academic_year_id' => AcademicYear::query()->where('name', '2026/2027')->valueOrFail('id'),
             'grade_7_id' => GradeLevel::query()->where('code', '7')->valueOrFail('id'),
             'grade_10_id' => GradeLevel::query()->where('code', '10')->valueOrFail('id'),
-            'class_7a_id' => Classroom::query()->where('code', '7-a')->valueOrFail('id'),
-            'class_10_ipa_1_id' => Classroom::query()->where('code', '10-ipa-1')->valueOrFail('id'),
+            'class_7a_id' => Classroom::query()
+                ->where('institution_id', StaffInstitution::query()->where('code', 'madrasah')->valueOrFail('id'))
+                ->where('academic_year_id', AcademicYear::query()->where('name', '2026/2027')->valueOrFail('id'))
+                ->where('code', '7-a')
+                ->valueOrFail('id'),
+            'class_10_ipa_1_id' => Classroom::query()
+                ->where('institution_id', StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'))
+                ->where('academic_year_id', AcademicYear::query()->where('name', '2026/2027')->valueOrFail('id'))
+                ->where('code', '10-ipa-1')
+                ->valueOrFail('id'),
             'major_science_id' => Major::query()->where('code', 'science')->valueOrFail('id'),
             'dorm_room_a1_id' => DormRoom::query()->where('code', 'a1')->valueOrFail('id'),
             'occupation_teacher_id' => Occupation::query()->where('code', 'teacher')->valueOrFail('id'),
@@ -73,7 +84,7 @@ class StudentDummySeeder extends Seeder
     {
         return [
             [
-                'institution_id' => $references['school_institution_id'],
+                'institution_id' => $references['madrasah_institution_id'],
                 'previous_school_name' => 'SD Cendekia 01',
                 'previous_school_npsn' => '20202020',
                 'identity_number' => '3175090909970009',
@@ -110,7 +121,7 @@ class StudentDummySeeder extends Seeder
                 ],
             ],
             [
-                'institution_id' => $references['school_institution_id'],
+                'institution_id' => $references['boarding_school_institution_id'],
                 'previous_school_name' => 'SMP Cendekia 02',
                 'previous_school_npsn' => '30303030',
                 'identity_number' => '3175091010980010',
@@ -200,6 +211,28 @@ class StudentDummySeeder extends Seeder
             ],
             [
                 'parent_profile_id' => $parentProfile->id,
+            ],
+        );
+    }
+
+    protected function syncClassroomAssignment(Student $student): void
+    {
+        if (! $student->academicYear || blank($student->classroom_id)) {
+            return;
+        }
+
+        StudentClassroomAssignment::query()->updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'academic_year_id' => $student->academic_year_id,
+                'classroom_id' => $student->classroom_id,
+                'started_at' => $student->academicYear->start_date,
+            ],
+            [
+                'institution_id' => $student->institution_id,
+                'ended_at' => $student->academicYear->end_date,
+                'notes' => 'Sinkron dari StudentDummySeeder.',
+                'is_active' => true,
             ],
         );
     }

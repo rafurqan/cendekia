@@ -61,6 +61,7 @@ class Index extends Component
                 'linked_users' => Teacher::query()->whereHas('user')->count(),
                 'card_assigned' => Teacher::query()->whereHas('memberCard')->count(),
             ],
+            'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);
     }
 
@@ -82,5 +83,19 @@ class Index extends Component
     public function updatingTeacherTypeFilter(): void
     {
         $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->statusFilter = '';
+        $this->institutionFilter = '';
+        $this->teacherTypeFilter = '';
+        $this->resetPage();
+    }
+
+    protected function tableLoadingTargets(): string
+    {
+        return 'search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage,resetFilters';
     }
 }

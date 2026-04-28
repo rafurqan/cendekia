@@ -38,7 +38,7 @@ class TeacherDummySeeder extends Seeder
     protected function references(): array
     {
         return [
-            'school_institution_id' => StaffInstitution::query()->where('code', 'school')->valueOrFail('id'),
+            'boarding_school_institution_id' => StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'),
             'madrasah_institution_id' => StaffInstitution::query()->where('code', 'madrasah')->valueOrFail('id'),
             'rank_iii_b_id' => RankGroup::query()->where('code', 'iii-b')->valueOrFail('id'),
             'rank_iii_c_id' => RankGroup::query()->where('code', 'iii-c')->valueOrFail('id'),
@@ -62,7 +62,7 @@ class TeacherDummySeeder extends Seeder
                 'email' => 'muhammad.iqbal@cendekia.local',
                 'phone' => '081300000101',
                 'status' => UserStatus::Active->value,
-                'institution_id' => $references['school_institution_id'],
+                'institution_id' => $references['boarding_school_institution_id'],
                 'identity_number' => '3175090606940006',
                 'employee_number' => 'GRU-2026-0001',
                 'birth_place' => 'Semarang',
@@ -86,7 +86,7 @@ class TeacherDummySeeder extends Seeder
                 'email' => 'dewi.lestari@cendekia.local',
                 'phone' => '081300000102',
                 'status' => UserStatus::Active->value,
-                'institution_id' => $references['school_institution_id'],
+                'institution_id' => $references['boarding_school_institution_id'],
                 'identity_number' => '3175090707950007',
                 'employee_number' => 'GRU-2026-0002',
                 'birth_place' => 'Solo',

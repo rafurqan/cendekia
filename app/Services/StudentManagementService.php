@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\GuardianRelation;
 use App\Events\ActivityOccurred;
+use App\Models\AcademicYear;
 use App\Models\ParentProfile;
 use App\Models\Student;
+use App\Models\StudentClassroomAssignment;
 use App\Models\StudentGuardian;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +35,7 @@ class StudentManagementService
             $student->tags()->sync($attributes['tag_ids'] ?? []);
             $this->syncGuardians($student, $attributes);
             $this->syncLinkedUser($student);
+            $this->syncClassroomAssignment($student->fresh(), $attributes);
 
             $freshStudent = $this->freshStudent($student);
 
@@ -77,6 +81,7 @@ class StudentManagementService
             $student->tags()->sync($attributes['tag_ids'] ?? []);
             $this->syncGuardians($student->fresh(), $attributes);
             $this->syncLinkedUser($student->fresh());
+            $this->syncClassroomAssignment($student->fresh(), $attributes);
 
             $freshStudent = $this->freshStudent($student->fresh());
 
@@ -246,6 +251,72 @@ class StudentManagementService
         $user->update($updates);
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function syncClassroomAssignment(Student $student, array $attributes): void
+    {
+        if (blank($student->academic_year_id) || blank($student->classroom_id)) {
+            return;
+        }
+
+        $academicYear = AcademicYear::query()->find($student->academic_year_id);
+        $startedAt = $this->assignmentStartedAt($academicYear, $attributes);
+        $endedAt = $this->assignmentEndedAt($academicYear, $attributes);
+
+        StudentClassroomAssignment::query()
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->where(function ($query) use ($student): void {
+                $query
+                    ->where('academic_year_id', '!=', $student->academic_year_id)
+                    ->orWhere('classroom_id', '!=', $student->classroom_id);
+            })
+            ->update([
+                'is_active' => false,
+                'ended_at' => $startedAt,
+            ]);
+
+        StudentClassroomAssignment::query()->updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'academic_year_id' => $student->academic_year_id,
+                'classroom_id' => $student->classroom_id,
+                'started_at' => $startedAt,
+            ],
+            [
+                'institution_id' => $student->institution_id,
+                'ended_at' => $endedAt,
+                'notes' => $attributes['assignment_notes'] ?? 'Sinkron dari form manajemen siswa.',
+                'is_active' => true,
+            ],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function assignmentStartedAt(?AcademicYear $academicYear, array $attributes): string
+    {
+        $value = $attributes['assignment_started_at'] ?? $academicYear?->start_date;
+
+        return Carbon::parse((string) $value)->toDateString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function assignmentEndedAt(?AcademicYear $academicYear, array $attributes): ?string
+    {
+        $value = $attributes['assignment_ended_at'] ?? $academicYear?->end_date;
+
+        if (blank($value)) {
+            return null;
+        }
+
+        return Carbon::parse((string) $value)->toDateString();
+    }
+
     protected function freshStudent(Student $student): Student
     {
         return $student->fresh([
@@ -257,6 +328,7 @@ class StudentManagementService
             'dormRoom',
             'memberCard',
             'tags',
+            'classroomAssignments.classroom',
             'guardians.parentProfile.occupation',
             'user',
         ]);

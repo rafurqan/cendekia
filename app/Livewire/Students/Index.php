@@ -66,6 +66,7 @@ class Index extends Component
                 'guardian_assigned' => Student::query()->whereHas('guardians')->count(),
                 'card_assigned' => Student::query()->whereHas('memberCard')->count(),
             ],
+            'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);
     }
 
@@ -92,5 +93,20 @@ class Index extends Component
     public function updatingGradeLevelFilter(): void
     {
         $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->statusFilter = '';
+        $this->institutionFilter = '';
+        $this->academicYearFilter = '';
+        $this->gradeLevelFilter = '';
+        $this->resetPage();
+    }
+
+    protected function tableLoadingTargets(): string
+    {
+        return 'search,statusFilter,institutionFilter,academicYearFilter,gradeLevelFilter,perPage,gotoPage,nextPage,previousPage,resetFilters';
     }
 }

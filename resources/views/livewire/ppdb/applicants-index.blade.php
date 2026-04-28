@@ -33,18 +33,14 @@
             </div>
 
             <div class="mt-5 grid gap-3 lg:grid-cols-5">
-                <div>
-                    <label for="ppdb-registration-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
-                    <input
-                        id="ppdb-registration-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="Nomor pendaftaran, nama, email, no HP"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                </div>
+                <x-admin.search-input
+                    id="ppdb-registration-search"
+                    label="Cari"
+                    placeholder="Nomor pendaftaran, nama, email, no HP"
+                    wire:model.live.debounce.300ms="search"
+                    wire:loading.attr="disabled"
+                    wire:target="search,institutionFilter,academicYearFilter,statusFilter,perPage,gotoPage,nextPage,previousPage"
+                />
 
                 <div>
                     <label for="ppdb-registration-institution-filter" class="mb-2 block text-sm font-medium text-slate-700">Instansi</label>

@@ -90,6 +90,14 @@ class SeederBaselineTest extends TestCase
             'code' => '10-ipa-1',
             'name' => '10 IPA 1',
         ]);
+        $this->assertDatabaseHas('classroom_templates', [
+            'code' => '10-ipa-1',
+            'name' => '10 IPA 1',
+        ]);
+        $this->assertDatabaseHas('student_classroom_assignments', [
+            'notes' => 'Sinkron dari StudentDummySeeder.',
+            'is_active' => true,
+        ]);
         $this->assertDatabaseHas('academic_subjects', [
             'code' => 'MTK',
             'name' => 'Matematika',

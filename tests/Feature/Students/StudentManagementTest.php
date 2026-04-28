@@ -13,8 +13,8 @@ use App\Models\DormRoom;
 use App\Models\GradeLevel;
 use App\Models\Major;
 use App\Models\Occupation;
-use App\Models\StaffInstitution;
 use App\Models\Student;
+use App\Models\StudentClassroomAssignment;
 use App\Models\StudentTag;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -78,7 +78,7 @@ class StudentManagementTest extends TestCase
         $classroom = Classroom::query()->where('code', '7-a')->firstOrFail();
 
         $student = Student::query()->create([
-            'institution_id' => StaffInstitution::query()->firstOrFail()->id,
+            'institution_id' => $classroom->institution_id,
             'academic_year_id' => $academicYear->id,
             'grade_level_id' => $gradeLevel->id,
             'classroom_id' => $classroom->id,
@@ -109,7 +109,7 @@ class StudentManagementTest extends TestCase
         $this->actingAs($this->admin);
 
         Livewire::test(Form::class)
-            ->set('institutionId', StaffInstitution::query()->firstOrFail()->id)
+            ->set('institutionId', (string) $classroom->institution_id)
             ->set('previousSchoolName', 'SMP Harapan')
             ->set('previousSchoolNpsn', '11223344')
             ->set('fullName', 'Siswa Baru')
@@ -150,6 +150,13 @@ class StudentManagementTest extends TestCase
         $this->assertNotNull($student->photo_path);
         $this->assertCount(2, $student->fresh('tags')->tags);
         $this->assertCount(2, $student->fresh('guardians')->guardians);
+        $this->assertDatabaseHas('student_classroom_assignments', [
+            'student_id' => $student->id,
+            'institution_id' => $classroom->institution_id,
+            'academic_year_id' => $academicYear->id,
+            'classroom_id' => $classroom->id,
+            'is_active' => true,
+        ]);
         Storage::disk(config('cendekia.storage.media_disk'))->assertExists($student->photo_path);
         $this->assertDatabaseHas('audit_logs', [
             'event_name' => 'students.created',
@@ -165,7 +172,7 @@ class StudentManagementTest extends TestCase
         $classroom = Classroom::query()->where('code', '7-a')->firstOrFail();
 
         $student = Student::query()->create([
-            'institution_id' => StaffInstitution::query()->firstOrFail()->id,
+            'institution_id' => $classroom->institution_id,
             'academic_year_id' => $academicYear->id,
             'grade_level_id' => $gradeLevel->id,
             'classroom_id' => $classroom->id,
@@ -190,6 +197,15 @@ class StudentManagementTest extends TestCase
 
         $this->assertSame('Siswa Baru', $student->full_name);
         $this->assertSame('082222222222', $student->phone);
+        $this->assertTrue(
+            StudentClassroomAssignment::query()
+                ->where('student_id', $student->id)
+                ->where('academic_year_id', $academicYear->id)
+                ->where('classroom_id', $classroom->id)
+                ->where('institution_id', $classroom->institution_id)
+                ->where('is_active', true)
+                ->exists(),
+        );
         $this->assertDatabaseHas('audit_logs', [
             'event_name' => 'students.updated',
             'actor_user_id' => $this->admin->id,
@@ -199,13 +215,12 @@ class StudentManagementTest extends TestCase
 
     public function test_student_management_search_and_filters_work(): void
     {
-        $schoolInstitution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
         $academicYear = AcademicYear::query()->where('name', '2026/2027')->firstOrFail();
         $gradeLevel = GradeLevel::query()->where('code', '7')->firstOrFail();
         $classroom = Classroom::query()->where('code', '7-a')->firstOrFail();
 
         Student::query()->create([
-            'institution_id' => $schoolInstitution->id,
+            'institution_id' => $classroom->institution_id,
             'academic_year_id' => $academicYear->id,
             'grade_level_id' => $gradeLevel->id,
             'classroom_id' => $classroom->id,
@@ -217,7 +232,7 @@ class StudentManagementTest extends TestCase
         ]);
 
         Student::query()->create([
-            'institution_id' => $schoolInstitution->id,
+            'institution_id' => $classroom->institution_id,
             'academic_year_id' => $academicYear->id,
             'grade_level_id' => $gradeLevel->id,
             'classroom_id' => $classroom->id,
@@ -232,7 +247,7 @@ class StudentManagementTest extends TestCase
 
         Livewire::test(Index::class)
             ->set('search', 'Matematika')
-            ->set('institutionFilter', $schoolInstitution->id)
+            ->set('institutionFilter', (string) $classroom->institution_id)
             ->set('academicYearFilter', $academicYear->id)
             ->set('gradeLevelFilter', $gradeLevel->id)
             ->set('statusFilter', UserStatus::Active->value)

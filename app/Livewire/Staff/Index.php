@@ -61,6 +61,7 @@ class Index extends Component
                 'linked_users' => StaffProfile::query()->whereHas('user')->count(),
                 'card_assigned' => StaffProfile::query()->whereHas('memberCard')->count(),
             ],
+            'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);
     }
 
@@ -82,5 +83,19 @@ class Index extends Component
     public function updatingStaffTypeFilter(): void
     {
         $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->statusFilter = '';
+        $this->institutionFilter = '';
+        $this->staffTypeFilter = '';
+        $this->resetPage();
+    }
+
+    protected function tableLoadingTargets(): string
+    {
+        return 'search,statusFilter,institutionFilter,staffTypeFilter,perPage,gotoPage,nextPage,previousPage,resetFilters';
     }
 }

@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
+    'institution_id',
+    'classroom_template_id',
     'academic_year_id',
     'grade_level_id',
     'major_id',
@@ -30,8 +32,25 @@ class Classroom extends Model
     protected function casts(): array
     {
         return [
+            'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return BelongsTo<StaffInstitution, $this>
+     */
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(StaffInstitution::class, 'institution_id');
+    }
+
+    /**
+     * @return BelongsTo<ClassroomTemplate, $this>
+     */
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(ClassroomTemplate::class, 'classroom_template_id');
     }
 
     /**
@@ -64,6 +83,14 @@ class Classroom extends Model
     public function students(): HasMany
     {
         return $this->hasMany(Student::class);
+    }
+
+    /**
+     * @return HasMany<StudentClassroomAssignment, $this>
+     */
+    public function classroomAssignments(): HasMany
+    {
+        return $this->hasMany(StudentClassroomAssignment::class);
     }
 
     /**

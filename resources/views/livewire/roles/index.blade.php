@@ -45,18 +45,14 @@
                 </div>
 
                 <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px]">
-                    <div>
-                        <label for="role-search" class="mb-2 block text-sm font-medium text-slate-700">Cari role</label>
-                        <input
-                            id="role-search"
-                            type="text"
-                            wire:model.live.debounce.300ms="search"
-                            placeholder="Contoh: staff, finance_staff"
-                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                            wire:loading.attr="disabled"
-                            wire:target="{{ $tableLoadingTargets }}"
-                        >
-                    </div>
+                    <x-admin.search-input
+                        id="role-search"
+                        label="Cari role"
+                        placeholder="Contoh: staff, finance_staff"
+                        wire:model.live.debounce.300ms="search"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $tableLoadingTargets }}"
+                    />
 
                     <div>
                         <label for="role-per-page" class="mb-2 block text-sm font-medium text-slate-700">Per halaman</label>
@@ -108,13 +104,15 @@
                                         </td>
                                         <td class="px-6 py-4 text-right">
                                             @can(\App\Enums\PermissionName::RolesUpdate->value)
-                                                <button
-                                                    type="button"
-                                                    wire:click="editRole('{{ $role->name }}')"
-                                                    class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                                                >
-                                                    {{ $isLocked ? 'Lihat' : 'Edit' }}
-                                                </button>
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action
+                                                        :icon="$isLocked ? 'view' : 'edit'"
+                                                        :label="$isLocked ? 'Lihat' : 'Edit'"
+                                                        wire:click="editRole('{{ $role->name }}')"
+                                                        title="{{ $isLocked ? 'Lihat role' : 'Edit role' }}"
+                                                        aria-label="{{ $isLocked ? 'Lihat role' : 'Edit role' }} {{ $role->name }}"
+                                                    />
+                                                </x-admin.record-actions>
                                             @endcan
                                         </td>
                                     </tr>

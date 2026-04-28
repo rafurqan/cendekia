@@ -72,6 +72,11 @@ class AttendanceIndex extends Component
         $this->classroomFilter = '';
     }
 
+    public function updatingInstitutionFilter(): void
+    {
+        $this->classroomFilter = '';
+    }
+
     /**
      * @return array<string, string>
      */
@@ -118,7 +123,8 @@ class AttendanceIndex extends Component
     protected function classrooms()
     {
         return Classroom::query()
-            ->with(['academicYear', 'gradeLevel', 'major'])
+            ->with(['institution', 'template', 'academicYear', 'gradeLevel', 'major'])
+            ->when($this->institutionFilter !== '', fn (Builder $query) => $query->where('institution_id', $this->institutionFilter))
             ->when($this->academicYearFilter !== '', fn (Builder $query) => $query->where('academic_year_id', $this->academicYearFilter))
             ->active()
             ->orderBy('sort_order')

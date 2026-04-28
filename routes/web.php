@@ -5,6 +5,7 @@ use App\Http\Controllers\Ppdb\PublicRegistrationController;
 use App\Http\Controllers\Ppdb\ShowPublicWebsiteController;
 use App\Http\Controllers\ShowFoundationWebsiteController;
 use App\Http\Controllers\ShowInstitutionProfileController;
+use App\Models\Classroom;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -116,6 +117,12 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:academic.view')
         ->name('academic.classes.index');
 
+    Route::get('academic/classes/{classroom}/students', function (Classroom $classroom) {
+        return view('academic.class-students', ['classroom' => $classroom]);
+    })
+        ->middleware('can:academic.view')
+        ->name('academic.classes.students');
+
     Route::view('academic/subjects', 'academic.subjects')
         ->middleware('can:academic.view')
         ->name('academic.subjects.index');
@@ -219,18 +226,30 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->name('settings.master-data');
 
     Route::get('settings/master-data/{section}/create', function (string $section) {
+        try {
+            $sectionConfig = MasterDataRegistry::section($section);
+        } catch (InvalidArgumentException) {
+            abort(404);
+        }
+
         return view('settings.master-data-create', [
             'sectionKey' => $section,
-            'sectionConfig' => MasterDataRegistry::section($section),
+            'sectionConfig' => $sectionConfig,
         ]);
     })
         ->middleware('can:settings.update')
         ->name('settings.master-data.create');
 
     Route::get('settings/master-data/{section}/{recordId}/edit', function (string $section, string $recordId) {
+        try {
+            $sectionConfig = MasterDataRegistry::section($section);
+        } catch (InvalidArgumentException) {
+            abort(404);
+        }
+
         return view('settings.master-data-edit', [
             'sectionKey' => $section,
-            'sectionConfig' => MasterDataRegistry::section($section),
+            'sectionConfig' => $sectionConfig,
             'recordId' => $recordId,
         ]);
     })

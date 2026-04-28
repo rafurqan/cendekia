@@ -45,10 +45,12 @@
             </div>
 
             <div class="mt-5 grid gap-3 lg:grid-cols-5">
-                <div>
-                    <label for="ppdb-payment-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
-                    <input id="ppdb-payment-search" type="text" wire:model.live.debounce.300ms="search" placeholder="Nomor, nama, email, no HP" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
-                </div>
+                <x-admin.search-input
+                    id="ppdb-payment-search"
+                    label="Cari"
+                    placeholder="Nomor, nama, email, no HP"
+                    wire:model.live.debounce.300ms="search"
+                />
 
                 <div>
                     <label for="ppdb-payment-institution" class="mb-2 block text-sm font-medium text-slate-700">Instansi</label>

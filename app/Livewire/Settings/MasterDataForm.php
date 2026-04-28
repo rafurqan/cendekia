@@ -3,15 +3,10 @@
 namespace App\Livewire\Settings;
 
 use App\Enums\PermissionName;
-use App\Models\AcademicYear;
-use App\Models\GradeLevel;
-use App\Models\Major;
 use App\Services\MasterDataService;
 use App\Support\MasterData\MasterDataRegistry;
-use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -36,7 +31,11 @@ class MasterDataForm extends Component
     {
         Gate::authorize(PermissionName::SettingsUpdate->value);
 
-        MasterDataRegistry::section($section);
+        try {
+            MasterDataRegistry::section($section);
+        } catch (\InvalidArgumentException) {
+            abort(404);
+        }
 
         $this->section = $section;
         $this->recordId = $recordId;
@@ -231,10 +230,6 @@ class MasterDataForm extends Component
         /** @var Model $record */
         $record = $modelClass::query()->findOrFail($recordId);
 
-        if ($this->section === 'classrooms') {
-            $record->loadMissing(['academicYear', 'gradeLevel', 'major']);
-        }
-
         return $record;
     }
 
@@ -286,32 +281,9 @@ class MasterDataForm extends Component
         $this->recordMeta = '';
     }
 
-    /**
-     * @return array<string, Collection<int, object>>
-     */
     protected function fieldOptions(): array
     {
-        if ($this->section !== 'classrooms') {
-            return [];
-        }
-
-        return [
-            'academic_year_id' => MasterDataSelectOptions::forQuery(
-                AcademicYear::query(),
-                $this->form['academic_year_id'] ?? null,
-                [['start_date', 'desc']],
-            ),
-            'grade_level_id' => MasterDataSelectOptions::forQuery(
-                GradeLevel::query(),
-                $this->form['grade_level_id'] ?? null,
-                [['sort_order', 'asc'], ['name', 'asc']],
-            ),
-            'major_id' => MasterDataSelectOptions::forQuery(
-                Major::query(),
-                $this->form['major_id'] ?? null,
-                [['sort_order', 'asc'], ['name', 'asc']],
-            ),
-        ];
+        return [];
     }
 
     protected function indexUrl(): string

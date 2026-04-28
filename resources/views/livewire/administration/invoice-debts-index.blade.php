@@ -17,13 +17,14 @@
                     <p class="mt-1 text-sm text-slate-500">Tagihan overdue atau baru terbayar sebagian.</p>
                 </div>
 
-                <input
+                <x-admin.search-input
+                    id="invoice-debt-search"
+                    label="Cari"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Cari tunggakan"
-                    class="rounded-xl border-slate-300 text-sm shadow-sm"
                     wire:loading.attr="disabled"
                     wire:target="{{ $tableLoadingTargets }}"
-                >
+                />
             </div>
         </div>
 

@@ -114,10 +114,7 @@ class MasterDataService
 
     public function recordLabel(string $sectionKey, Model $record): string
     {
-        return match ($sectionKey) {
-            'classrooms' => (string) $record->getAttribute('name'),
-            default => (string) ($record->getAttribute('name') ?: $record->getAttribute('title') ?: $record->getKey()),
-        };
+        return (string) ($record->getAttribute('name') ?: $record->getAttribute('title') ?: $record->getKey());
     }
 
     public function recordMeta(string $sectionKey, Model $record): string
@@ -127,12 +124,6 @@ class MasterDataService
                 filled($record->getAttribute('start_date')) ? Carbon::parse((string) $record->getAttribute('start_date'))->format('d M Y') : null,
                 filled($record->getAttribute('end_date')) ? Carbon::parse((string) $record->getAttribute('end_date'))->format('d M Y') : null,
             ])->filter()->implode(' - ')),
-            'classrooms' => collect([
-                $record->getAttribute('code'),
-                $record->academicYear?->name,
-                $record->gradeLevel?->name,
-                $record->major?->name,
-            ])->filter()->implode(' · '),
             'dorm_rooms' => collect([
                 $record->getAttribute('code'),
                 filled($record->getAttribute('capacity')) ? 'Kapasitas '.number_format((int) $record->getAttribute('capacity')) : null,
@@ -210,13 +201,6 @@ class MasterDataService
                 ['label' => 'Siswa', 'count' => Student::query()->where('major_id', $record->getKey())->count()],
                 ['label' => 'Mapel', 'count' => AcademicSubject::query()->where('major_id', $record->getKey())->count()],
                 ['label' => 'Setting PPDB', 'count' => $this->ppdbJsonReferenceCount('schedule_items', (string) $record->getKey()) + $this->ppdbJsonReferenceCount('re_registration_steps', (string) $record->getKey())],
-            ],
-            'classrooms' => [
-                ['label' => 'Siswa', 'count' => Student::query()->where('classroom_id', $record->getKey())->count()],
-                ['label' => 'Jadwal', 'count' => AcademicSchedule::query()->where('classroom_id', $record->getKey())->count()],
-                ['label' => 'Presensi', 'count' => AcademicAttendance::query()->where('classroom_id', $record->getKey())->count()],
-                ['label' => 'Tugas', 'count' => AcademicAssignment::query()->where('classroom_id', $record->getKey())->count()],
-                ['label' => 'Rapor', 'count' => AcademicReportCard::query()->where('classroom_id', $record->getKey())->count()],
             ],
             'dorm_rooms' => [
                 ['label' => 'Siswa', 'count' => Student::query()->where('dorm_room_id', $record->getKey())->count()],

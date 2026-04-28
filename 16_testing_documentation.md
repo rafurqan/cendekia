@@ -1,7 +1,7 @@
 # 16 — Testing Documentation
 
 > **Focus:** Baseline testing untuk phase 1 core foundation
-> **Last Updated:** 2026-04-26
+> **Last Updated:** 2026-04-27
 
 ---
 
@@ -153,6 +153,9 @@ Dokumen ini menjelaskan bagaimana tahap awal setup diuji, apa yang sudah tervali
   - rekap presensi memisahkan tab siswa, guru & staf, dan guru mapel
   - halaman OCR Akademik tersisa menampilkan data seeded khusus, bukan halaman gabungan
   - route, breadcrumb, permission, dan baseline seeder akademik ikut tervalidasi
+  - CRUD `Master Kelas Instansi` lewat modal create/edit, toggle status, dan delete aman ikut tervalidasi
+  - CRUD `Kelas Tahun Ajaran` lewat modal create/edit, toggle status, dan delete aman ikut tervalidasi
+  - CRUD `Jadwal Pelajaran` lewat modal create/edit, toggle status, dan delete aman ikut tervalidasi
 
 ---
 
@@ -320,6 +323,9 @@ Validasi terakhir yang sudah lulus pada fase ini:
 - `rtk php artisan db:seed --class=AcademicModuleSeeder --force` → seeder akademik lulus di database development
 - `php artisan migrate:fresh --seed` → lulus di PostgreSQL development database
 - probe `Storage::disk('r2')` → `put`, `exists`, dan `delete` lulus
+- `rtk proxy ./vendor/bin/pint --test app/Livewire/Academic/ClassIndex.php app/Services/ClassroomManagementService.php app/Services/ClassroomTemplateManagementService.php tests/Feature/Academic/ClassroomManagementTest.php tests/Feature/Academic/ClassroomTemplateManagementTest.php tests/Feature/Academic/AcademicModuleTest.php` → lulus setelah pemisahan CRUD `Master Kelas` dan `Kelas Tahun Ajaran`
+- `rtk test php artisan test tests/Feature/Academic/ClassroomManagementTest.php` → `3 passed`, `19 assertions`
+- `rtk test php artisan test tests/Feature/Academic/ClassroomTemplateManagementTest.php tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Support/AdminNavigationStateTest.php` → `23 passed`, `178 assertions`
 
 ---
 
@@ -777,6 +783,99 @@ Validated coverage:
 - halaman `Akademik > Kalender Akademik` memuat Livewire `Academic\CalendarIndex` dan agenda seeded
 - halaman `Akademik > Rapor Siswa` memuat Livewire `Academic\ReportCardIndex` dan rapor seeded
 - baseline seeder membuat event, tugas, presensi kegiatan, dan rapor contoh
+
+## Academic Institution and Classroom Relation Validation - 2026-04-27
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test app/Models/ClassroomTemplate.php app/Models/StudentClassroomAssignment.php app/Models/Classroom.php app/Models/Student.php app/Models/StaffInstitution.php app/Services/StudentManagementService.php app/Repositories/StudentRepository.php app/Livewire/Students/Form.php app/Livewire/Academic/SubjectIndex.php app/Livewire/Academic/ClassIndex.php app/Livewire/Academic/ScheduleIndex.php app/Livewire/Academic/AssignmentIndex.php app/Livewire/Academic/AttendanceEntry.php app/Livewire/Academic/AttendanceIndex.php resources/views/livewire/academic/class-index.blade.php resources/views/livewire/academic/subject-index.blade.php database/migrations/2026_04_27_090000_restructure_classrooms_and_student_assignments.php database/seeders/StudentMasterDataSeeder.php database/seeders/StudentDummySeeder.php database/seeders/TeacherDummySeeder.php database/seeders/AcademicModuleSeeder.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Database/SeederBaselineTest.php tests/Feature/Settings/MasterDataManagementTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php
+rtk test php artisan test tests/Feature/Students/StudentManagementTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicModuleTest.php
+rtk test php artisan test tests/Feature/Database/SeederBaselineTest.php
+rtk test php artisan test tests/Feature/Settings/MasterDataManagementTest.php --filter=test_inactive_selected_classroom_stays_available_on_student_edit_form
+rtk test php artisan test tests/Feature/Ppdb/PpdbWebSettingsTest.php --filter=test_public_preview_page_renders_and_tracks_visit
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Students/StudentManagementTest.php`: `7 passed`, `28 assertions`
+- `tests/Feature/Academic/AcademicModuleTest.php`: `10 passed`, `91 assertions`
+- `tests/Feature/Database/SeederBaselineTest.php`: `1 passed`, `119 assertions`
+- targeted regression:
+  - `MasterDataManagementTest::test_inactive_selected_classroom_stays_available_on_student_edit_form`: lulus
+  - `PpdbWebSettingsTest::test_public_preview_page_renders_and_tracks_visit`: lulus
+- full suite `php artisan test`: `177 passed`, `1161 assertions`
+
+Validated coverage:
+
+- migrasi `2026_04_27_090000_restructure_classrooms_and_student_assignments` tervalidasi lewat full suite
+- seed `StudentMasterDataSeeder` sekarang membuat master kelas per instansi dan kelas aktif per tahun ajaran yang tertaut ke `classroom_templates`
+- seed `StudentDummySeeder` sekarang ikut membuat histori `student_classroom_assignments`
+- create/update siswa sekarang menyimpan histori penempatan kelas aktif
+- halaman `Akademik > Kelas` dan `Akademik > Mata Pelajaran` tidak lagi kosong hanya karena instansi aktif pertama tidak memiliki data
+- filter kelas/mapel/jadwal/presensi sekarang menghormati konteks instansi tanpa memaksa default ke instansi tertentu
+- preview PPDB dan form edit siswa tetap aman terhadap perubahan struktur kelas berbasis instansi
+
+## Academic Schedule Management Validation - 2026-04-27
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test app/Livewire/Academic/ScheduleIndex.php resources/views/livewire/academic/schedule-index.blade.php resources/views/livewire/academic/class-index.blade.php tests/Feature/Academic/AcademicScheduleManagementTest.php tests/Feature/Academic/AcademicModuleTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicScheduleManagementTest.php tests/Feature/Academic/AcademicModuleTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Academic/AcademicScheduleManagementTest.php`: `15 passed`, `127 assertions`
+- full suite `php artisan test`: `193 passed`, `1255 assertions`
+
+Validated coverage:
+
+- admin dapat menambah slot jadwal baru dari halaman `Akademik > Jadwal` lewat popup
+- admin dapat membuka form tambah jadwal langsung dari konteks kelas tahun ajaran lewat query `institution`, `year`, `classroom`, dan `create=1`
+- form tambah jadwal menampilkan opsi kelas tahun ajaran walau filter instansi belum dipilih
+- pilihan mata pelajaran dan guru muncul setelah kelas dipilih pada form tambah jadwal
+- tabel `Akademik > Kelas > Kelas Tahun Ajaran` menampilkan aksi `Tambah Jadwal`
+- admin dapat mengubah slot jadwal yang ada tanpa memindahkan konteks kelas/tahun ajaran
+- jadwal yang sudah dipakai presensi tetap bisa dinonaktifkan
+- jadwal yang sudah dipakai presensi tidak bisa dihapus permanen
+- jadwal yang belum dipakai bisa dihapus permanen
+- halaman `Akademik > Jadwal` tetap menampilkan daftar mingguan dan filter hari/guru setelah UI CRUD ditambahkan
+
+## Academic Classroom Student Assignment Validation - 2026-04-28
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test app/Services/ClassroomStudentAssignmentService.php app/Livewire/Academic/ClassroomStudentAssignment.php resources/views/livewire/academic/classroom-student-assignment.blade.php resources/views/academic/class-students.blade.php resources/views/livewire/academic/class-index.blade.php routes/web.php app/Support/AdminBreadcrumbs.php tests/Feature/Academic/ClassroomStudentAssignmentTest.php tests/Feature/Academic/AcademicModuleTest.php
+rtk test php artisan test tests/Feature/Academic/ClassroomStudentAssignmentTest.php tests/Feature/Academic/ClassroomManagementTest.php tests/Feature/Academic/AcademicModuleTest.php
+rtk proxy ./vendor/bin/pint --test app/Livewire/Academic/ClassIndex.php resources/views/livewire/academic/class-index.blade.php tests/Feature/Academic/AcademicModuleTest.php
+rtk proxy php artisan route:list --name=academic.classes
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Academic/ClassroomStudentAssignmentTest.php tests/Feature/Academic/ClassroomManagementTest.php tests/Feature/Academic/AcademicModuleTest.php`: `16 passed`, `131 assertions`
+- `php artisan route:list --name=academic.classes`: route `academic.classes.index` dan `academic.classes.students` terdaftar
+- full suite `php artisan test`: `192 passed`, `1249 assertions`
+
+Validated coverage:
+
+- admin dapat membuka halaman penempatan siswa dari route kelas tahun ajaran
+- tabel `Akademik > Kelas > Kelas Tahun Ajaran` menampilkan aksi `Atur Siswa`
+- panel `Penempatan siswa per kelas tahun ajaran` dan tombol `Atur Penempatan Siswa` terlihat di tab `Kelas Tahun Ajaran`
+- kolom `Siswa` menyediakan link `Atur siswa` langsung ke halaman penempatan
+- admin dapat memindahkan siswa dari kelas lain ke kelas tahun ajaran target
+- data current siswa dan histori `student_classroom_assignments` tersinkron saat penempatan
+- admin dapat mengeluarkan siswa dari kelas aktif dan histori penempatan tetap ditutup
 
 ## Security Headers Validation - 2026-04-26
 

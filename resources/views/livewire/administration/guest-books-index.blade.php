@@ -18,13 +18,14 @@
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <input
+                    <x-admin.search-input
+                        id="guest-book-search"
+                        label="Cari"
                         wire:model.live.debounce.300ms="search"
                         placeholder="Cari tamu / keperluan"
-                        class="rounded-xl border-slate-300 text-sm shadow-sm"
                         wire:loading.attr="disabled"
                         wire:target="{{ $tableLoadingTargets }}"
-                    >
+                    />
 
                     <x-admin.action-button type="button" variant="secondary" wire:click="create">
                         Tambah Kunjungan
@@ -54,14 +55,10 @@
                                     <td class="px-6 py-4">{{ $guestBook->purpose }}</td>
                                     <td class="px-6 py-4">{{ $guestBook->guest_count }}</td>
                                     <td class="px-6 py-4 text-right">
-                                        <div class="flex justify-end gap-2">
-                                            <x-admin.action-button type="button" size="sm" variant="subtle" wire:click="edit('{{ $guestBook->id }}')">
-                                                Edit
-                                            </x-admin.action-button>
-                                            <x-admin.action-button type="button" size="sm" variant="danger-outline" wire:click="delete('{{ $guestBook->id }}')">
-                                                Hapus
-                                            </x-admin.action-button>
-                                        </div>
+                                        <x-admin.record-actions class="justify-end">
+                                            <x-admin.record-action icon="edit" label="Edit" wire:click="edit('{{ $guestBook->id }}')" />
+                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="delete('{{ $guestBook->id }}')" />
+                                        </x-admin.record-actions>
                                     </td>
                                 </tr>
                             @empty

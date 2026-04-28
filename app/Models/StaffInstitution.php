@@ -56,6 +56,38 @@ class StaffInstitution extends Model
     }
 
     /**
+     * @return HasMany<AcademicSubject, $this>
+     */
+    public function academicSubjects(): HasMany
+    {
+        return $this->hasMany(AcademicSubject::class, 'institution_id');
+    }
+
+    /**
+     * @return HasMany<ClassroomTemplate, $this>
+     */
+    public function classroomTemplates(): HasMany
+    {
+        return $this->hasMany(ClassroomTemplate::class, 'institution_id');
+    }
+
+    /**
+     * @return HasMany<Classroom, $this>
+     */
+    public function classrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class, 'institution_id');
+    }
+
+    /**
+     * @return HasMany<StudentClassroomAssignment, $this>
+     */
+    public function studentClassroomAssignments(): HasMany
+    {
+        return $this->hasMany(StudentClassroomAssignment::class, 'institution_id');
+    }
+
+    /**
      * @return HasOne<InstitutionProfile, $this>
      */
     public function institutionProfile(): HasOne

@@ -46,7 +46,12 @@ class AssignmentIndex extends Component
             'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
             'classrooms' => $this->classrooms(),
-            'subjects' => AcademicSubject::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'subjects' => AcademicSubject::query()
+                ->active()
+                ->when($this->institutionFilter !== '', fn (Builder $query) => $query->where('institution_id', $this->institutionFilter))
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(),
             'statusOptions' => AcademicAssignmentStatus::cases(),
             'stats' => [
                 'total' => $assignments->count(),
@@ -62,6 +67,12 @@ class AssignmentIndex extends Component
     public function updatingAcademicYearFilter(): void
     {
         $this->classroomFilter = '';
+    }
+
+    public function updatingInstitutionFilter(): void
+    {
+        $this->classroomFilter = '';
+        $this->subjectFilter = '';
     }
 
     public function resetFilters(): void
@@ -87,7 +98,8 @@ class AssignmentIndex extends Component
     protected function classrooms()
     {
         return Classroom::query()
-            ->with(['academicYear', 'gradeLevel', 'major'])
+            ->with(['institution', 'template', 'academicYear', 'gradeLevel', 'major'])
+            ->when($this->institutionFilter !== '', fn (Builder $query) => $query->where('institution_id', $this->institutionFilter))
             ->when($this->academicYearFilter !== '', fn (Builder $query) => $query->where('academic_year_id', $this->academicYearFilter))
             ->active()
             ->orderBy('sort_order')

@@ -112,6 +112,14 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<StudentClassroomAssignment, $this>
+     */
+    public function classroomAssignments(): HasMany
+    {
+        return $this->hasMany(StudentClassroomAssignment::class);
+    }
+
+    /**
      * @return BelongsToMany<StudentTag, $this>
      */
     public function tags(): BelongsToMany

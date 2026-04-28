@@ -9,7 +9,7 @@
     </section>
 
     <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <a href="{{ route('academic.classes.index') }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200 hover:shadow">
+        <a href="{{ route('academic.classes.index', ['tab' => 'instances']) }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200 hover:shadow">
             <div class="text-sm font-semibold text-slate-900">Kelas</div>
             <p class="mt-2 text-sm leading-6 text-slate-500">Buka daftar kelas aktif, jumlah siswa, dan keterkaitan jadwal.</p>
         </a>

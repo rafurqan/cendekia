@@ -27,7 +27,11 @@ class AcademicModuleSeeder extends Seeder
 {
     public function run(): void
     {
-        $institution = StaffInstitution::query()->where('code', 'school')->first();
+        $classroom = Classroom::query()
+            ->where('code', '10-ipa-1')
+            ->whereHas('institution', fn ($query) => $query->where('code', 'boarding-school'))
+            ->first();
+        $institution = $classroom?->institution ?? StaffInstitution::query()->where('code', 'boarding-school')->first();
         $gradeLevel = GradeLevel::query()->where('code', '10')->first();
         $scienceMajor = Major::query()->where('code', 'science')->first();
 
@@ -98,7 +102,11 @@ class AcademicModuleSeeder extends Seeder
     {
         $references = [
             'academic_year_id' => AcademicYear::query()->where('name', '2026/2027')->value('id'),
-            'classroom_id' => Classroom::query()->where('code', '10-ipa-1')->value('id'),
+            'classroom_id' => Classroom::query()
+                ->where('institution_id', $institutionId)
+                ->where('academic_year_id', AcademicYear::query()->where('name', '2026/2027')->value('id'))
+                ->where('code', '10-ipa-1')
+                ->value('id'),
             'teacher_math_id' => Teacher::query()->where('employee_number', 'GRU-2026-0001')->value('id'),
             'teacher_language_id' => Teacher::query()->where('employee_number', 'GRU-2026-0002')->value('id'),
             'subject_mtk_id' => AcademicSubject::query()->where('institution_id', $institutionId)->where('code', 'MTK')->value('id'),
@@ -129,7 +137,11 @@ class AcademicModuleSeeder extends Seeder
     {
         $references = [
             'academic_year_id' => AcademicYear::query()->where('name', '2026/2027')->value('id'),
-            'classroom_id' => Classroom::query()->where('code', '10-ipa-1')->value('id'),
+            'classroom_id' => Classroom::query()
+                ->where('institution_id', $institutionId)
+                ->where('academic_year_id', AcademicYear::query()->where('name', '2026/2027')->value('id'))
+                ->where('code', '10-ipa-1')
+                ->value('id'),
             'teacher_math_id' => Teacher::query()->where('employee_number', 'GRU-2026-0001')->value('id'),
             'teacher_language_id' => Teacher::query()->where('employee_number', 'GRU-2026-0002')->value('id'),
             'subject_mtk_id' => AcademicSubject::query()->where('institution_id', $institutionId)->where('code', 'MTK')->value('id'),

@@ -4,7 +4,6 @@ namespace App\Support\MasterData;
 
 use App\Models\AcademicYear;
 use App\Models\AnnouncementTemplate;
-use App\Models\Classroom;
 use App\Models\DormRoom;
 use App\Models\EducationLevel;
 use App\Models\GradeLevel;
@@ -142,24 +141,6 @@ class MasterDataRegistry
                 'fields' => [
                     ['name' => 'code', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 100, 'unique' => true, 'placeholder' => 'science'],
                     ['name' => 'name', 'label' => 'Nama', 'type' => 'text', 'required' => true, 'max' => 255, 'placeholder' => 'IPA'],
-                    ['name' => 'sort_order', 'label' => 'Urutan', 'type' => 'number', 'required' => true, 'min' => 0, 'default' => 0],
-                    ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'checkbox', 'default' => true],
-                ],
-            ],
-            'classrooms' => [
-                'group' => 'Akademik',
-                'label' => 'Kelas',
-                'description' => 'Dipakai form siswa dan modul akademik.',
-                'model' => Classroom::class,
-                'search_columns' => ['code', 'name'],
-                'order_by' => [['sort_order', 'asc'], ['name', 'asc']],
-                'delete_policy' => 'delete_unused',
-                'fields' => [
-                    ['name' => 'academic_year_id', 'label' => 'Tahun Ajaran', 'type' => 'select', 'required' => true, 'related_model' => AcademicYear::class],
-                    ['name' => 'grade_level_id', 'label' => 'Tingkat', 'type' => 'select', 'required' => true, 'related_model' => GradeLevel::class],
-                    ['name' => 'major_id', 'label' => 'Jurusan', 'type' => 'select', 'required' => false, 'related_model' => Major::class],
-                    ['name' => 'code', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 100, 'unique' => true, 'placeholder' => '10-ipa-1'],
-                    ['name' => 'name', 'label' => 'Nama', 'type' => 'text', 'required' => true, 'max' => 255, 'placeholder' => '10 IPA 1'],
                     ['name' => 'sort_order', 'label' => 'Urutan', 'type' => 'number', 'required' => true, 'min' => 0, 'default' => 0],
                     ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'checkbox', 'default' => true],
                 ],

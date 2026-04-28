@@ -27,6 +27,7 @@ class StudentRepository extends EloquentRepository
                 'dormRoom',
                 'memberCard',
                 'tags',
+                'classroomAssignments.classroom',
                 'guardians.parentProfile.occupation',
                 'user',
             ])
@@ -64,6 +65,7 @@ class StudentRepository extends EloquentRepository
                     'dormRoom',
                     'memberCard',
                     'tags',
+                    'classroomAssignments.classroom',
                     'guardians.parentProfile.occupation',
                     'user',
                 ])

@@ -476,16 +476,12 @@
                                                 @endif
                                             </td>
                                             <td class="px-6 py-4 text-right">
-                                                <div class="flex justify-end gap-2">
-                                                    @if ($canUpdate)
-                                                        <x-admin.action-button type="button" variant="subtle"
-                                                            size="sm"
-                                                            wire:click="editHomepageStep('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                        <x-admin.action-button type="button" variant="danger-outline"
-                                                            size="sm"
-                                                            wire:click="removeHomepageStep('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                    @endif
-                                                </div>
+                                                @if ($canUpdate)
+                                                    <x-admin.record-actions class="justify-end">
+                                                        <x-admin.record-action icon="edit" label="Edit" wire:click="editHomepageStep('{{ $row['id'] }}')" />
+                                                        <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeHomepageStep('{{ $row['id'] }}')" />
+                                                    </x-admin.record-actions>
+                                                @endif
                                             </td>
                                         </tr>
                                     @empty
@@ -673,16 +669,12 @@
                                                 </x-admin.status-badge>
                                             </td>
                                             <td class="px-6 py-4 text-right">
-                                                <div class="flex justify-end gap-2">
-                                                    @if ($canUpdate)
-                                                        <x-admin.action-button type="button" variant="subtle"
-                                                            size="sm"
-                                                            wire:click="editSchedule('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                        <x-admin.action-button type="button" variant="danger-outline"
-                                                            size="sm"
-                                                            wire:click="removeSchedule('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                    @endif
-                                                </div>
+                                                @if ($canUpdate)
+                                                    <x-admin.record-actions class="justify-end">
+                                                        <x-admin.record-action icon="edit" label="Edit" wire:click="editSchedule('{{ $row['id'] }}')" />
+                                                        <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeSchedule('{{ $row['id'] }}')" />
+                                                    </x-admin.record-actions>
+                                                @endif
                                             </td>
                                         </tr>
                                     @empty
@@ -959,16 +951,12 @@
                                         <td class="px-6 py-4 text-slate-700">{{ $row['applicant_total'] }}</td>
                                         <td class="px-6 py-4 text-slate-600">{{ $row['created_at_label'] }}</td>
                                         <td class="px-6 py-4 text-right">
-                                            <div class="flex justify-end gap-2">
-                                                @if ($canUpdate)
-                                                    <x-admin.action-button type="button" variant="subtle"
-                                                        size="sm"
-                                                        wire:click="editCustomStatus('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                    <x-admin.action-button type="button" variant="danger-outline"
-                                                        size="sm"
-                                                        wire:click="removeCustomStatus('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                @endif
-                                            </div>
+                                            @if ($canUpdate)
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action icon="edit" label="Edit" wire:click="editCustomStatus('{{ $row['id'] }}')" />
+                                                    <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeCustomStatus('{{ $row['id'] }}')" />
+                                                </x-admin.record-actions>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
@@ -1183,16 +1171,12 @@
                                         </td>
                                         <td class="px-6 py-4 text-slate-600">{{ $row['admission_path'] }}</td>
                                         <td class="px-6 py-4 text-right">
-                                            <div class="flex justify-end gap-2">
-                                                @if ($canUpdate)
-                                                    <x-admin.action-button type="button" variant="subtle"
-                                                        size="sm"
-                                                        wire:click="editCustomFormField('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                    <x-admin.action-button type="button" variant="danger-outline"
-                                                        size="sm"
-                                                        wire:click="removeCustomFormField('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                @endif
-                                            </div>
+                                            @if ($canUpdate)
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action icon="edit" label="Edit" wire:click="editCustomFormField('{{ $row['id'] }}')" />
+                                                    <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeCustomFormField('{{ $row['id'] }}')" />
+                                                </x-admin.record-actions>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
@@ -1361,14 +1345,10 @@
                                                 </td>
                                                 <td class="px-6 py-4 text-right">
                                                     @if ($canUpdate)
-                                                        <div class="flex justify-end gap-2">
-                                                            <x-admin.action-button type="button" variant="subtle"
-                                                                size="sm"
-                                                                wire:click="editAdmissionPath('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                            <x-admin.action-button type="button"
-                                                                variant="danger-outline" size="sm"
-                                                                wire:click="removeAdmissionPath('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                        </div>
+                                                        <x-admin.record-actions class="justify-end">
+                                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editAdmissionPath('{{ $row['id'] }}')" />
+                                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeAdmissionPath('{{ $row['id'] }}')" />
+                                                        </x-admin.record-actions>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -1426,14 +1406,10 @@
                                                 </td>
                                                 <td class="px-6 py-4 text-right">
                                                     @if ($canUpdate)
-                                                        <div class="flex justify-end gap-2">
-                                                            <x-admin.action-button type="button" variant="subtle"
-                                                                size="sm"
-                                                                wire:click="editEducationProgram('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                            <x-admin.action-button type="button"
-                                                                variant="danger-outline" size="sm"
-                                                                wire:click="removeEducationProgram('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                        </div>
+                                                        <x-admin.record-actions class="justify-end">
+                                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editEducationProgram('{{ $row['id'] }}')" />
+                                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeEducationProgram('{{ $row['id'] }}')" />
+                                                        </x-admin.record-actions>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -1490,14 +1466,10 @@
                                                 </td>
                                                 <td class="px-6 py-4 text-right">
                                                     @if ($canUpdate)
-                                                        <div class="flex justify-end gap-2">
-                                                            <x-admin.action-button type="button" variant="subtle"
-                                                                size="sm"
-                                                                wire:click="editFeeType('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                            <x-admin.action-button type="button"
-                                                                variant="danger-outline" size="sm"
-                                                                wire:click="removeFeeType('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                        </div>
+                                                        <x-admin.record-actions class="justify-end">
+                                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editFeeType('{{ $row['id'] }}')" />
+                                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeFeeType('{{ $row['id'] }}')" />
+                                                        </x-admin.record-actions>
                                                     @endif
                                                 </td>
                                             </tr>
@@ -1752,13 +1724,10 @@
                                         {{ $block['type'] === 'image' ? 'Gambar' : 'Teks' }}
                                     </x-admin.status-badge>
                                     @if ($canUpdate)
-                                        <div class="flex gap-2">
-                                            <x-admin.action-button type="button" variant="subtle" size="sm"
-                                                wire:click="editRequirementBlock('{{ $block['id'] }}')">Edit</x-admin.action-button>
-                                            <x-admin.action-button type="button" variant="danger-outline"
-                                                size="sm"
-                                                wire:click="removeRequirementBlock('{{ $block['id'] }}')">Hapus</x-admin.action-button>
-                                        </div>
+                                        <x-admin.record-actions>
+                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editRequirementBlock('{{ $block['id'] }}')" />
+                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeRequirementBlock('{{ $block['id'] }}')" />
+                                        </x-admin.record-actions>
                                     @endif
                                 </div>
 
@@ -1887,13 +1856,10 @@
                                         {{ $block['type'] === 'image' ? 'Gambar' : 'Teks' }}
                                     </x-admin.status-badge>
                                     @if ($canUpdate)
-                                        <div class="flex gap-2">
-                                            <x-admin.action-button type="button" variant="subtle" size="sm"
-                                                wire:click="editInformationBlock('{{ $block['id'] }}')">Edit</x-admin.action-button>
-                                            <x-admin.action-button type="button" variant="danger-outline"
-                                                size="sm"
-                                                wire:click="removeInformationBlock('{{ $block['id'] }}')">Hapus</x-admin.action-button>
-                                        </div>
+                                        <x-admin.record-actions>
+                                            <x-admin.record-action icon="edit" label="Edit" wire:click="editInformationBlock('{{ $block['id'] }}')" />
+                                            <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeInformationBlock('{{ $block['id'] }}')" />
+                                        </x-admin.record-actions>
                                     @endif
                                 </div>
 
@@ -1970,14 +1936,10 @@
                                         <td class="px-6 py-4 text-slate-600">{{ $row['notes'] ?: '-' }}</td>
                                         <td class="px-6 py-4 text-right">
                                             @if ($canUpdate)
-                                                <div class="flex justify-end gap-2">
-                                                    <x-admin.action-button type="button" variant="subtle"
-                                                        size="sm"
-                                                        wire:click="editReRegistrationFee('{{ $row['id'] }}')">Edit</x-admin.action-button>
-                                                    <x-admin.action-button type="button" variant="danger-outline"
-                                                        size="sm"
-                                                        wire:click="removeReRegistrationFee('{{ $row['id'] }}')">Hapus</x-admin.action-button>
-                                                </div>
+                                                <x-admin.record-actions class="justify-end">
+                                                    <x-admin.record-action icon="edit" label="Edit" wire:click="editReRegistrationFee('{{ $row['id'] }}')" />
+                                                    <x-admin.record-action variant="danger" icon="trash" label="Hapus" wire:click="removeReRegistrationFee('{{ $row['id'] }}')" />
+                                                </x-admin.record-actions>
                                             @endif
                                         </td>
                                     </tr>

@@ -44,87 +44,94 @@
                 @endcan
             </div>
 
-            <div class="mt-5 grid gap-3 lg:grid-cols-2">
-                <div>
-                    <label for="teacher-search" class="mb-2 block text-sm font-medium text-slate-700">Cari</label>
-                    <input
+            <x-admin.filter-toolbar>
+                <x-slot:search>
+                    <x-admin.search-input
                         id="teacher-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
+                        label="Cari guru"
                         placeholder="Nama, email, NIK, no induk, kartu"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        wire:model.live.debounce.300ms="search"
                         wire:loading.attr="disabled"
-                        wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                </div>
+                        wire:target="{{ $tableLoadingTargets }}"
+                    />
+                </x-slot:search>
 
-                <div>
-                    <label for="teacher-per-page" class="mb-2 block text-sm font-medium text-slate-700">Per halaman</label>
-                    <select
-                        id="teacher-per-page"
-                        wire:model.live="perPage"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                        @foreach ($perPageOptions as $option)
-                            <option value="{{ $option }}">{{ $option }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                <x-slot:filters>
+                    <div>
+                        <label for="teacher-status-filter" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Status</label>
+                        <select
+                            id="teacher-status-filter"
+                            wire:model.live="statusFilter"
+                            class="block h-10 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            wire:loading.attr="disabled"
+                            wire:target="{{ $tableLoadingTargets }}"
+                        >
+                            <option value="">Semua status</option>
+                            @foreach ($statusOptions as $statusValue => $statusLabel)
+                                <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="teacher-status-filter" class="mb-2 block text-sm font-medium text-slate-700">Status</label>
-                    <select
-                        id="teacher-status-filter"
-                        wire:model.live="statusFilter"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                        <option value="">Semua status</option>
-                        @foreach ($statusOptions as $statusValue => $statusLabel)
-                            <option value="{{ $statusValue }}">{{ $statusLabel }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="teacher-institution-filter" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Instansi</label>
+                        <select
+                            id="teacher-institution-filter"
+                            wire:model.live="institutionFilter"
+                            class="block h-10 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            wire:loading.attr="disabled"
+                            wire:target="{{ $tableLoadingTargets }}"
+                        >
+                            <option value="">Semua instansi</option>
+                            @foreach ($institutions as $institution)
+                                <option value="{{ $institution->id }}">{{ $institution->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="teacher-institution-filter" class="mb-2 block text-sm font-medium text-slate-700">Instansi</label>
-                    <select
-                        id="teacher-institution-filter"
-                        wire:model.live="institutionFilter"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                        <option value="">Semua instansi</option>
-                        @foreach ($institutions as $institution)
-                            <option value="{{ $institution->id }}">{{ $institution->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="teacher-type-filter" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Jenis guru</label>
+                        <select
+                            id="teacher-type-filter"
+                            wire:model.live="teacherTypeFilter"
+                            class="block h-10 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            wire:loading.attr="disabled"
+                            wire:target="{{ $tableLoadingTargets }}"
+                        >
+                            <option value="">Semua jenis guru</option>
+                            @foreach ($teacherTypes as $teacherType)
+                                <option value="{{ $teacherType->id }}">{{ $teacherType->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </x-slot:filters>
 
-                <div class="lg:col-span-2">
-                    <label for="teacher-type-filter" class="mb-2 block text-sm font-medium text-slate-700">Jenis guru</label>
-                    <select
-                        id="teacher-type-filter"
-                        wire:model.live="teacherTypeFilter"
-                        class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        wire:loading.attr="disabled"
-                        wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage"
-                    >
-                        <option value="">Semua jenis guru</option>
-                        @foreach ($teacherTypes as $teacherType)
-                            <option value="{{ $teacherType->id }}">{{ $teacherType->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
+                <x-slot:actions>
+                    <div>
+                        <label for="teacher-per-page" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Per halaman</label>
+                        <select
+                            id="teacher-per-page"
+                            wire:model.live="perPage"
+                            class="block h-10 w-full rounded-xl border-slate-300 bg-white text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            wire:loading.attr="disabled"
+                            wire:target="{{ $tableLoadingTargets }}"
+                        >
+                            @foreach ($perPageOptions as $option)
+                                <option value="{{ $option }}">{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Aksi</label>
+                        <x-admin.filter-reset-button action="resetFilters" class="h-10 w-full sm:w-full" />
+                    </div>
+                </x-slot:actions>
+            </x-admin.filter-toolbar>
         </div>
 
         <div class="relative">
-            <div wire:loading.remove wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage">
+            <div wire:loading.remove wire:target="{{ $tableLoadingTargets }}">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
                         <thead class="bg-slate-50">
@@ -168,13 +175,16 @@
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         @can(\App\Enums\PermissionName::TeachersUpdate->value)
-                                            <a
-                                                href="{{ route('teachers.edit', $teacher) }}"
-                                                wire:navigate
-                                                class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                                            >
-                                                Edit
-                                            </a>
+                                            <x-admin.record-actions class="justify-end">
+                                                <x-admin.record-action
+                                                    icon="edit"
+                                                    label="Edit"
+                                                    :href="route('teachers.edit', $teacher)"
+                                                    navigate
+                                                    title="Edit guru"
+                                                    aria-label="Edit guru {{ $teacher->full_name }}"
+                                                />
+                                            </x-admin.record-actions>
                                         @endcan
                                     </td>
                                 </tr>
@@ -202,7 +212,7 @@
                 </div>
             </div>
 
-            <div class="p-6" wire:loading.block wire:target="search,statusFilter,institutionFilter,teacherTypeFilter,perPage,gotoPage,nextPage,previousPage">
+            <div class="p-6" wire:loading.block wire:target="{{ $tableLoadingTargets }}">
                 <x-admin.table-skeleton :rows="6" :columns="6" class="shadow-none" />
             </div>
         </div>

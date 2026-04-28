@@ -23,6 +23,9 @@ use App\Models\AcademicSchedule;
 use App\Models\AcademicSubject;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\ClassroomTemplate;
+use App\Models\GradeLevel;
+use App\Models\Major;
 use App\Models\StaffInstitution;
 use App\Models\StaffProfile;
 use App\Models\Student;
@@ -162,9 +165,13 @@ class AcademicModuleTest extends TestCase
 
     public function test_academic_overview_shows_class_subject_and_teacher_attendance_summary(): void
     {
-        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
         $academicYear = AcademicYear::query()->where('name', '2026/2027')->firstOrFail();
-        $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
+        $classroom = Classroom::query()
+            ->with('institution')
+            ->where('code', '10-ipa-1')
+            ->where('academic_year_id', $academicYear->id)
+            ->firstOrFail();
+        $institution = $classroom->institution()->firstOrFail();
         $subject = AcademicSubject::query()->where('code', 'MTK')->firstOrFail();
         $teacher = Teacher::query()->firstOrFail();
 
@@ -193,27 +200,75 @@ class AcademicModuleTest extends TestCase
 
     public function test_class_and_subject_pages_show_dedicated_data(): void
     {
+        $template = ClassroomTemplate::query()->where('code', '10-ipa-1')->firstOrFail();
         $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
         $subject = AcademicSubject::query()->where('code', 'MTK')->firstOrFail();
 
         $this->actingAs($this->admin);
 
         Livewire::test(ClassIndex::class)
-            ->assertSee('Daftar Kelas')
+            ->assertSee('Master kelas per instansi')
+            ->assertSee($template->name)
+            ->call('setTab', 'instances')
             ->assertSee($classroom->name)
-            ->assertSee('2026/2027');
+            ->assertSee('2026/2027')
+            ->assertSee('Atur Siswa')
+            ->assertSee('Penempatan siswa per kelas tahun ajaran')
+            ->assertSee('Atur Penempatan Siswa')
+            ->assertSee('Atur siswa')
+            ->assertSee('Tambah Jadwal');
 
         Livewire::test(SubjectIndex::class)
             ->assertSee('Daftar Mata Pelajaran')
+            ->assertSee('Cari mata pelajaran')
+            ->assertSee('Per halaman')
+            ->assertSee('Tambah Mata Pelajaran')
             ->assertSee($subject->name)
             ->assertSee($subject->code);
     }
 
+    public function test_admin_can_create_academic_subject_from_subject_page(): void
+    {
+        $institution = StaffInstitution::query()->where('code', 'boarding-school')->firstOrFail();
+        $gradeLevel = GradeLevel::query()->where('code', '10')->firstOrFail();
+        $major = Major::query()->where('code', 'science')->firstOrFail();
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(SubjectIndex::class)
+            ->call('openCreateSubjectModal')
+            ->set('subjectForm.institution_id', (string) $institution->id)
+            ->set('subjectForm.grade_level_id', (string) $gradeLevel->id)
+            ->set('subjectForm.major_id', (string) $major->id)
+            ->set('subjectForm.code', 'eko')
+            ->set('subjectForm.name', 'Ekonomi')
+            ->set('subjectForm.weekly_hours', 3)
+            ->set('subjectForm.sort_order', 9)
+            ->call('saveSubject')
+            ->assertHasNoErrors()
+            ->assertSee('Mata pelajaran baru berhasil ditambahkan.');
+
+        $this->assertDatabaseHas('academic_subjects', [
+            'institution_id' => $institution->id,
+            'grade_level_id' => $gradeLevel->id,
+            'major_id' => $major->id,
+            'code' => 'EKO',
+            'name' => 'Ekonomi',
+            'weekly_hours' => 3,
+            'sort_order' => 9,
+            'is_active' => true,
+        ]);
+    }
+
     public function test_attendance_page_separates_student_staff_and_subject_teacher_recaps(): void
     {
-        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
         $academicYear = AcademicYear::query()->where('name', '2026/2027')->firstOrFail();
-        $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
+        $classroom = Classroom::query()
+            ->with('institution')
+            ->where('code', '10-ipa-1')
+            ->where('academic_year_id', $academicYear->id)
+            ->firstOrFail();
+        $institution = $classroom->institution()->firstOrFail();
         $subject = AcademicSubject::query()->where('code', 'MTK')->firstOrFail();
         $student = Student::query()->where('classroom_id', $classroom->id)->firstOrFail();
         $staff = StaffProfile::query()->firstOrFail();
@@ -291,9 +346,14 @@ class AcademicModuleTest extends TestCase
 
         Livewire::test(ScheduleIndex::class)
             ->assertSee('Daftar Jadwal Mingguan')
+            ->assertSee('Cari jadwal')
             ->assertSee('10 IPA 1')
             ->assertSee('Matematika')
             ->assertSee($teacher->full_name)
+            ->set('search', 'Matematika')
+            ->assertSee('Matematika')
+            ->assertDontSee('Bahasa Indonesia')
+            ->set('search', '')
             ->set('dayFilter', (string) AcademicWeekday::Monday->value)
             ->assertSee('Senin')
             ->set('teacherFilter', $teacher->id)
