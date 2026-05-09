@@ -57,8 +57,14 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(ActivityOccurred::class, PersistAuditLog::class);
 
         RateLimiter::for('api-login', function (Request $request) {
+            $identifier = match (true) {
+                filled($request->input('email')) => 'email:'.trim(strtolower((string) $request->input('email'))),
+                filled($request->input('card_number')) => 'card:'.trim(strtolower((string) $request->input('card_number'))),
+                default => 'anonymous',
+            };
+
             return Limit::perMinutes(15, 5)->by(
-                strtolower((string) $request->input('email')).'|'.$request->ip()
+                $identifier.'|'.$request->ip()
             );
         });
 

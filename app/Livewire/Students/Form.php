@@ -17,6 +17,7 @@ use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Models\StudentTag;
 use App\Repositories\StudentRepository;
+use App\Services\RecordAccessService;
 use App\Services\StudentManagementService;
 use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
@@ -75,6 +76,10 @@ class Form extends Component
     public string $cardNumber = '';
 
     public string $cardUid = '';
+
+    public string $cardPin = '';
+
+    public string $cardPinConfirmation = '';
 
     public array $selectedTagIds = [];
 
@@ -164,6 +169,7 @@ class Form extends Component
             $studentResult = app(StudentRepository::class)->findById($this->studentId);
             /** @var Student $student */
             $student = $studentResult->data() ?? abort(404);
+            abort_unless(app(RecordAccessService::class)->canManageStudent(auth()->user(), $student), 403);
 
             app(StudentManagementService::class)->update($student, $payload);
 
@@ -283,6 +289,7 @@ class Form extends Component
         $studentResult = app(StudentRepository::class)->findById($studentId);
         /** @var Student $student */
         $student = $studentResult->data() ?? abort(404);
+        abort_unless(app(RecordAccessService::class)->canManageStudent(auth()->user(), $student), 403);
 
         $this->institutionId = (string) ($student->institution_id ?? '');
         $this->previousSchoolName = (string) ($student->previous_school_name ?? '');
@@ -306,6 +313,8 @@ class Form extends Component
         $this->memberCardId = $student->memberCard?->id;
         $this->cardNumber = (string) ($student->memberCard?->card_number ?? '');
         $this->cardUid = (string) ($student->memberCard?->card_uid ?? '');
+        $this->cardPin = '';
+        $this->cardPinConfirmation = '';
         $this->selectedTagIds = $student->tags->pluck('id')->all();
         $this->status = $student->status;
         $this->existingPhotoPath = $student->photo_path;
@@ -334,7 +343,7 @@ class Form extends Component
     protected function rules(): array
     {
         return [
-            'institutionId' => ['required', Rule::exists(StaffInstitution::class, 'id')],
+            'institutionId' => ['required', Rule::exists(StaffInstitution::class, 'id'), $this->institutionAccessRule()],
             'previousSchoolName' => ['nullable', 'string', 'max:255'],
             'previousSchoolNpsn' => ['nullable', 'string', 'max:30'],
             'nisn' => ['nullable', 'string', 'max:100', Rule::unique(Student::class, 'nisn')->ignore($this->studentId)],
@@ -357,8 +366,10 @@ class Form extends Component
             'phone' => ['required', 'string', 'max:30'],
             'dormRoomId' => ['nullable', Rule::exists(DormRoom::class, 'id')],
             'nis' => ['required', 'string', 'max:100', Rule::unique(Student::class, 'nis')->ignore($this->studentId)],
-            'cardNumber' => ['nullable', 'string', 'max:100', 'required_with:cardUid', Rule::unique(MemberCard::class, 'card_number')->ignore($this->memberCardId)],
+            'cardNumber' => ['nullable', 'string', 'max:100', 'required_with:cardUid,cardPin', Rule::unique(MemberCard::class, 'card_number')->ignore($this->memberCardId)],
             'cardUid' => ['nullable', 'string', 'max:100', Rule::unique(MemberCard::class, 'card_uid')->ignore($this->memberCardId)],
+            'cardPin' => ['nullable', 'string', 'digits_between:4,12', 'required_with:cardPinConfirmation'],
+            'cardPinConfirmation' => ['nullable', 'string', 'required_with:cardPin', 'same:cardPin'],
             'selectedTagIds' => ['nullable', 'array'],
             'selectedTagIds.*' => [Rule::exists(StudentTag::class, 'id')],
             'fatherName' => ['nullable', 'string', 'max:255'],
@@ -369,7 +380,7 @@ class Form extends Component
             'motherIdentityNumber' => ['nullable', 'string', 'max:50'],
             'motherOccupationId' => ['nullable', Rule::exists(Occupation::class, 'id')],
             'motherPhone' => ['nullable', 'string', 'max:30'],
-            'photo' => ['nullable', 'file', 'max:10240', 'extensions:jpg,jpeg,png,heic,heif'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,heic,heif', 'max:10240'],
         ];
     }
 
@@ -396,6 +407,8 @@ class Form extends Component
         $this->nis = '';
         $this->cardNumber = '';
         $this->cardUid = '';
+        $this->cardPin = '';
+        $this->cardPinConfirmation = '';
         $this->selectedTagIds = [];
         $this->selectedTagId = '';
         $this->fatherName = '';
@@ -414,6 +427,15 @@ class Form extends Component
         $this->cardCheckState = null;
         $this->cardCheckMessage = null;
         $this->resetErrorBag();
+    }
+
+    protected function institutionAccessRule(): callable
+    {
+        return function (string $attribute, mixed $value, callable $fail): void {
+            if (! app(RecordAccessService::class)->canAccessInstitution(auth()->user(), filled($value) ? (string) $value : null)) {
+                $fail('Instansi tidak valid untuk akun Anda.');
+            }
+        };
     }
 
     /**
@@ -444,6 +466,7 @@ class Form extends Component
             'nis' => $validated['nis'],
             'card_number' => blank($validated['cardNumber']) ? null : $validated['cardNumber'],
             'card_uid' => blank($validated['cardUid']) ? null : $validated['cardUid'],
+            'card_pin' => blank($validated['cardPin']) ? null : $validated['cardPin'],
             'tag_ids' => $validated['selectedTagIds'] ?? [],
             'father_name' => blank($validated['fatherName']) ? null : $validated['fatherName'],
             'father_identity_number' => blank($validated['fatherIdentityNumber']) ? null : $validated['fatherIdentityNumber'],

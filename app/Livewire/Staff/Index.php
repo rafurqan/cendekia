@@ -5,7 +5,7 @@ namespace App\Livewire\Staff;
 use App\Enums\PermissionName;
 use App\Enums\UserStatus;
 use App\Livewire\Concerns\InteractsWithPerPage;
-use App\Models\StaffInstitution;
+use App\Livewire\Concerns\ScopesInstitutionAccess;
 use App\Models\StaffProfile;
 use App\Models\StaffType;
 use App\Repositories\StaffProfileRepository;
@@ -17,6 +17,7 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use InteractsWithPerPage;
+    use ScopesInstitutionAccess;
     use WithPagination;
 
     public string $search = '';
@@ -36,10 +37,12 @@ class Index extends Component
 
     public function render(): View
     {
+        $institutionId = $this->effectiveInstitutionFilter($this->institutionFilter);
+
         $staffResult = app(StaffProfileRepository::class)->paginateForManagement(
             search: $this->search,
             status: $this->statusFilter,
-            institutionId: $this->institutionFilter,
+            institutionId: $institutionId,
             staffTypeId: $this->staffTypeFilter,
             page: $this->getPage(),
             perPage: $this->perPage,
@@ -47,7 +50,7 @@ class Index extends Component
 
         return view('livewire.staff.index', [
             'staffResult' => $staffResult,
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => $this->institutionOptions(),
             'staffTypes' => StaffType::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'statusOptions' => [
                 UserStatus::Active->value => 'Aktif',
@@ -56,10 +59,10 @@ class Index extends Component
             ],
             'perPageOptions' => $this->perPageOptions(),
             'stats' => [
-                'total' => StaffProfile::query()->count(),
-                'active' => StaffProfile::query()->where('status', UserStatus::Active->value)->count(),
-                'linked_users' => StaffProfile::query()->whereHas('user')->count(),
-                'card_assigned' => StaffProfile::query()->whereHas('memberCard')->count(),
+                'total' => $this->institutionScopedCount(StaffProfile::class),
+                'active' => $this->institutionScopedCount(StaffProfile::class, fn ($query) => $query->where('status', UserStatus::Active->value)),
+                'linked_users' => $this->institutionScopedCount(StaffProfile::class, fn ($query) => $query->whereHas('user')),
+                'card_assigned' => $this->institutionScopedCount(StaffProfile::class, fn ($query) => $query->whereHas('memberCard')),
             ],
             'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);

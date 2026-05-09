@@ -36,7 +36,7 @@ class FoundationWebsiteTest extends TestCase
             ->assertSee(route('ppdb.public.register', 'school'), false)
             ->assertSee(route('ppdb.public.status', 'school'), false);
 
-        $this->assertDatabaseHas('foundation_profiles', [
+        $this->assertDatabaseMissing('foundation_profiles', [
             'key' => 'default',
             'name' => 'Yayasan Cendekia',
         ]);

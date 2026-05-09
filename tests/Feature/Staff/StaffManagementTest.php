@@ -127,6 +127,25 @@ class StaffManagementTest extends TestCase
         ]);
     }
 
+    public function test_staff_photo_must_match_allowed_image_mime_type(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(Form::class)
+            ->set('institutionId', StaffInstitution::query()->firstOrFail()->id)
+            ->set('fullName', 'Staf Foto Berbahaya')
+            ->set('gender', Gender::Female->value)
+            ->set('phone', '081200000003')
+            ->set('staffTypeId', StaffType::query()->firstOrFail()->id)
+            ->set('employeeNumber', 'STF-MIME-001')
+            ->set('status', UserStatus::Active->value)
+            ->set('photo', UploadedFile::fake()->create('staff-photo.jpg', 10, 'application/x-php'))
+            ->call('save')
+            ->assertHasErrors(['photo' => 'mimes']);
+
+        $this->assertDatabaseMissing('staff_profiles', ['employee_number' => 'STF-MIME-001']);
+    }
+
     public function test_staff_master_data_seeder_keeps_expected_institutions_only(): void
     {
         $this->assertSame(

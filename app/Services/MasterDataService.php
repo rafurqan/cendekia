@@ -46,12 +46,6 @@ class MasterDataService
         $record->fill($payload);
         $record->save();
 
-        if ($sectionKey === 'academic_years' && (bool) $record->getAttribute('is_active')) {
-            $modelClass::query()
-                ->whereKeyNot($record->getKey())
-                ->update(['is_active' => false]);
-        }
-
         return $record->fresh();
     }
 
@@ -255,7 +249,6 @@ class MasterDataService
     {
         if ($sectionKey === 'academic_years') {
             $this->ensureDateRange($payload);
-            $this->ensureAtLeastOneActive($record, $payload, 'Tahun ajaran aktif minimal satu.');
         }
 
         if ($sectionKey === 'institutions') {
@@ -301,8 +294,14 @@ class MasterDataService
 
     protected function ppdbJsonReferenceCount(string $column, string $id): int
     {
+        if (! in_array($column, ['schedule_items', 're_registration_steps'], true)) {
+            throw new \InvalidArgumentException('Unsupported PPDB JSON reference column.');
+        }
+
+        $wrappedColumn = PpdbWebSetting::query()->getQuery()->getGrammar()->wrap($column);
+
         return PpdbWebSetting::query()
-            ->whereRaw('CAST('.$column.' AS TEXT) LIKE ?', ['%'.$id.'%'])
+            ->whereRaw('CAST('.$wrappedColumn.' AS TEXT) LIKE ?', ['%'.$id.'%'])
             ->count();
     }
 }

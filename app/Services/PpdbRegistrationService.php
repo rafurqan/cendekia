@@ -23,7 +23,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -66,8 +65,12 @@ class PpdbRegistrationService
         $options = [];
 
         PpdbWebSetting::query()
-            ->get(['homepage_steps'])
+            ->get(['homepage_steps', 'custom_statuses'])
             ->each(function (PpdbWebSetting $setting) use (&$options): void {
+                foreach ($this->customWorkflowStatusOptions($setting) as $value => $label) {
+                    $options[$value] ??= $label;
+                }
+
                 foreach ($this->homepageWorkflowStatusOptions($setting) as $value => $label) {
                     $options[$value] ??= $label;
                 }
@@ -84,14 +87,19 @@ class PpdbRegistrationService
      */
     public function workflowStatusOptions(?PpdbWebSetting $setting = null): array
     {
+        $customStatuses = $this->customWorkflowStatusOptions($setting);
         $homepageStatuses = $this->homepageWorkflowStatusOptions($setting);
+        $workflowStatuses = [
+            ...$customStatuses,
+            ...$homepageStatuses,
+        ];
 
-        if ($homepageStatuses === []) {
+        if ($workflowStatuses === []) {
             return $this->statusOptions();
         }
 
         return [
-            ...$homepageStatuses,
+            ...$workflowStatuses,
             ...$this->terminalStatusOptions(),
         ];
     }
@@ -106,7 +114,9 @@ class PpdbRegistrationService
 
     public function initialWorkflowStatus(PpdbWebSetting $setting): string
     {
-        return array_key_first($this->homepageWorkflowStatusOptions($setting)) ?? 'new';
+        return array_key_first($this->customWorkflowStatusOptions($setting))
+            ?? array_key_first($this->homepageWorkflowStatusOptions($setting))
+            ?? 'new';
     }
 
     /**
@@ -225,6 +235,8 @@ class PpdbRegistrationService
         [$validatedValues, $validatedUploads] = $this->validateSubmission($form['fields'], $values, $uploads);
 
         return DB::transaction(function () use ($setting, $form, $validatedValues, $validatedUploads): PpdbRegistration {
+            $registrationNumber = $this->nextRegistrationNumber($setting);
+            $invoiceNumber = $this->nextInvoiceNumber($setting);
             $submittedData = [];
 
             foreach ($form['fields'] as $field) {
@@ -234,7 +246,7 @@ class PpdbRegistrationService
                     $file = $validatedUploads[$key] ?? null;
 
                     if ($file instanceof UploadedFile) {
-                        $submittedData[$key] = $this->storeUpload($setting, $field, $file);
+                        $submittedData[$key] = $this->storeUpload($setting, $field, $file, $registrationNumber);
                     }
 
                     continue;
@@ -253,8 +265,8 @@ class PpdbRegistrationService
                 'institution_id' => $setting->institution_id,
                 'ppdb_web_setting_id' => $setting->id,
                 'academic_year_id' => $setting->academic_year_id,
-                'registration_number' => $this->nextRegistrationNumber($setting),
-                'invoice_number' => $this->nextInvoiceNumber($setting),
+                'registration_number' => $registrationNumber,
+                'invoice_number' => $invoiceNumber,
                 'invoice_access_token' => Str::random(48),
                 'applicant_name' => (string) ($validatedValues['full_name'] ?? 'Pendaftar PPDB'),
                 'applicant_email' => filled($validatedValues['email'] ?? null) ? (string) $validatedValues['email'] : null,
@@ -1052,20 +1064,21 @@ class PpdbRegistrationService
      * @param  array<string, mixed>  $field
      * @return array<string, string|int|null>
      */
-    protected function storeUpload(PpdbWebSetting $setting, array $field, UploadedFile $file): array
+    protected function storeUpload(PpdbWebSetting $setting, array $field, UploadedFile $file, string $registrationNumber): array
     {
-        $path = $file->store(
-            'ppdb-registrations/'.$setting->institution_id,
-            $this->mediaDisk(),
-        );
+        $path = $file->store($this->ppdbUploadDirectory($setting, $field, $registrationNumber), [
+            'disk' => $this->ppdbUploadDisk(),
+            'visibility' => 'private',
+        ]);
 
         return [
             'path' => $path,
-            'disk' => $this->mediaDisk(),
+            'disk' => $this->ppdbUploadDisk(),
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => $file->getMimeType(),
             'size' => $file->getSize(),
             'label' => $field['label'],
+            'visibility' => 'private',
         ];
     }
 
@@ -2035,19 +2048,29 @@ class PpdbRegistrationService
         return $prefix.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
     }
 
-    protected function mediaDisk(): string
+    protected function ppdbUploadDisk(): string
     {
-        return (string) config('cendekia.storage.media_disk', 'public');
+        return (string) config('cendekia.storage.ppdb_upload_disk', config('cendekia.storage.document_disk', 'minio'));
     }
 
-    public function storedFileUrl(?array $fileMeta): ?string
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    protected function ppdbUploadDirectory(PpdbWebSetting $setting, array $field, string $registrationNumber): string
     {
-        $path = data_get($fileMeta, 'path');
+        $setting->loadMissing(['institution', 'academicYear']);
 
-        if (blank($path)) {
-            return null;
-        }
+        $institutionSegment = Str::slug((string) ($setting->institution?->code ?: $setting->institution_id));
+        $academicYearSegment = Str::slug(str_replace('/', '-', (string) ($setting->academicYear?->name ?: now()->format('Y'))));
+        $fieldSegment = Str::slug((string) ($field['key'] ?? $field['label'] ?? 'dokumen'));
 
-        return Storage::disk((string) data_get($fileMeta, 'disk', $this->mediaDisk()))->url((string) $path);
+        return implode('/', [
+            'documents',
+            'ppdb',
+            $institutionSegment !== '' ? $institutionSegment : 'unknown-institution',
+            $academicYearSegment !== '' ? $academicYearSegment : now()->format('Y'),
+            $registrationNumber,
+            $fieldSegment !== '' ? $fieldSegment : 'dokumen',
+        ]);
     }
 }

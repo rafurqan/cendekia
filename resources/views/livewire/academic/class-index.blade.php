@@ -83,6 +83,17 @@
             <div class="mt-5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900">
                 Saran alur: buat master kelas per instansi di sini dulu, lalu pada langkah berikutnya bentuk <span class="font-semibold">kelas tahun ajaran</span> dari master yang sudah siap.
             </div>
+
+            <x-admin.excel-actions
+                class="mt-5"
+                title="Import/export master kelas"
+                description="Import Excel memakai kombinasi kode instansi dan kode master kelas sebagai kunci update."
+                :template-href="route('academic.classes.excel.template', ['type' => 'templates'])"
+                :export-href="route('academic.classes.excel.export', ['type' => 'templates'])"
+                :import-action="route('academic.classes.excel.import', ['type' => 'templates'])"
+                input-id="classroom-templates-excel-import"
+                :can-import="$canManage"
+            />
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -268,6 +279,17 @@
                 Alur aman: bentuk kelas operasional dari <span class="font-semibold">master kelas instansi</span>, lalu jadwal dan penempatan siswa menempel ke kelas tahun ajaran ini.
             </div>
 
+            <x-admin.excel-actions
+                class="mt-5"
+                title="Import/export kelas tahun ajaran"
+                description="Import Excel memakai master kelas dan tahun ajaran sebagai kunci update kelas operasional."
+                :template-href="route('academic.classes.excel.template', ['type' => 'instances'])"
+                :export-href="route('academic.classes.excel.export', ['type' => 'instances'])"
+                :import-action="route('academic.classes.excel.import', ['type' => 'instances'])"
+                input-id="classroom-instances-excel-import"
+                :can-import="$canManage"
+            />
+
             <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px_auto] lg:items-end">
                     <div>
@@ -436,6 +458,13 @@
                                                         class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-50"
                                                     >
                                                         Atur Siswa
+                                                    </a>
+
+                                                    <a
+                                                        href="{{ route('academic.classes.show', $classroom) }}"
+                                                        class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                                                    >
+                                                        Detail
                                                     </a>
 
                                                     <a

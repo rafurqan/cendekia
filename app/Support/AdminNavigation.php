@@ -185,9 +185,23 @@ class AdminNavigation
                         'built' => true,
                     ],
                     [
+                        'label' => 'Tahun Ajaran',
+                        'route' => 'academic.years.index',
+                        'active_routes' => ['academic.years.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
                         'label' => 'Mata Pelajaran',
                         'route' => 'academic.subjects.index',
                         'active_routes' => ['academic.subjects.*'],
+                        'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Penugasan Guru',
+                        'route' => 'academic.teaching-assignments.index',
+                        'active_routes' => ['academic.teaching-assignments.*'],
                         'permission' => PermissionName::AcademicView->value,
                         'built' => true,
                     ],
@@ -196,6 +210,13 @@ class AdminNavigation
                         'route' => 'academic.schedules.index',
                         'active_routes' => ['academic.schedules.*'],
                         'permission' => PermissionName::AcademicView->value,
+                        'built' => true,
+                    ],
+                    [
+                        'label' => 'Promosi Kelas',
+                        'route' => 'academic.class-promotions.index',
+                        'active_routes' => ['academic.class-promotions.*'],
+                        'permission' => PermissionName::AcademicManage->value,
                         'built' => true,
                     ],
                     [

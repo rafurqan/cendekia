@@ -7,6 +7,8 @@ enum PermissionName: string
     case DashboardView = 'dashboard.view';
     case PpdbView = 'ppdb.view';
     case PpdbUpdate = 'ppdb.update';
+    case PpdbStatusUpdate = 'ppdb.status.update';
+    case PpdbPaymentValidate = 'ppdb.payments.validate';
     case UsersView = 'users.view';
     case UsersCreate = 'users.create';
     case UsersUpdate = 'users.update';

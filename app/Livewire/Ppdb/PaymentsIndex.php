@@ -9,6 +9,7 @@ use App\Models\PpdbRegistration;
 use App\Models\PpdbRegistrationPayment;
 use App\Models\StaffInstitution;
 use App\Services\PpdbRegistrationService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -47,11 +48,14 @@ class PaymentsIndex extends Component
 
     public bool $canUpdate = false;
 
+    public bool $canValidatePayment = false;
+
     public function mount(): void
     {
         Gate::authorize(PermissionName::PpdbView->value);
 
         $this->canUpdate = Gate::allows(PermissionName::PpdbUpdate->value);
+        $this->canValidatePayment = $this->canUpdate || Gate::allows(PermissionName::PpdbPaymentValidate->value);
         $this->initializePerPage();
         $this->resetPaymentForm();
     }
@@ -101,7 +105,7 @@ class PaymentsIndex extends Component
 
     public function recordPayment(): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $validated = $this->validate([
             'paymentForm.amount' => ['required', 'integer', 'min:1'],
@@ -135,7 +139,7 @@ class PaymentsIndex extends Component
 
     public function prepareVoidPayment(string $paymentId): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $this->voidPaymentId = $paymentId;
         $this->voidReason = '';
@@ -143,7 +147,7 @@ class PaymentsIndex extends Component
 
     public function voidPayment(): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $this->validate([
             'voidReason' => ['required', 'string', 'max:2000'],
@@ -264,5 +268,12 @@ class PaymentsIndex extends Component
             'paid_at' => now()->format('Y-m-d'),
             'notes' => '',
         ];
+    }
+
+    protected function authorizePaymentValidation(): void
+    {
+        if (! $this->canValidatePayment) {
+            throw new AuthorizationException;
+        }
     }
 }

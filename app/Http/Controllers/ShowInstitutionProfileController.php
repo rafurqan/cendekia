@@ -19,10 +19,10 @@ class ShowInstitutionProfileController extends Controller
         abort_unless($institution->is_active, 404);
 
         return view('foundation.public-institution', [
-            'foundationProfile' => $foundationProfileService->current(),
+            'foundationProfile' => $foundationProfileService->currentOrDefault(),
             'institution' => $institution,
-            'institutionProfile' => $institutionProfileService->forInstitution($institution),
-            'setting' => $ppdbWebSettingsService->forInstitution($institution),
+            'institutionProfile' => $institutionProfileService->forInstitutionOrDefault($institution),
+            'setting' => $ppdbWebSettingsService->forInstitutionOrDefault($institution),
         ]);
     }
 }

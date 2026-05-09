@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\GuardianRelation;
+use App\Enums\RoleName;
 use App\Events\ActivityOccurred;
 use App\Models\AcademicYear;
 use App\Models\ParentProfile;
@@ -30,11 +31,12 @@ class StudentManagementService
                 $student,
                 $attributes['card_number'] ?? null,
                 $attributes['card_uid'] ?? null,
+                $attributes['card_pin'] ?? null,
             );
 
             $student->tags()->sync($attributes['tag_ids'] ?? []);
             $this->syncGuardians($student, $attributes);
-            $this->syncLinkedUser($student);
+            $this->syncLinkedUser($student->fresh('memberCard'), filled($attributes['card_pin'] ?? null));
             $this->syncClassroomAssignment($student->fresh(), $attributes);
 
             $freshStudent = $this->freshStudent($student);
@@ -76,11 +78,12 @@ class StudentManagementService
                 $student->fresh(),
                 $attributes['card_number'] ?? null,
                 $attributes['card_uid'] ?? null,
+                $attributes['card_pin'] ?? null,
             );
 
             $student->tags()->sync($attributes['tag_ids'] ?? []);
             $this->syncGuardians($student->fresh(), $attributes);
-            $this->syncLinkedUser($student->fresh());
+            $this->syncLinkedUser($student->fresh('memberCard'), filled($attributes['card_pin'] ?? null));
             $this->syncClassroomAssignment($student->fresh(), $attributes);
 
             $freshStudent = $this->freshStudent($student->fresh());
@@ -231,24 +234,9 @@ class StudentManagementService
         );
     }
 
-    protected function syncLinkedUser(Student $student): void
+    protected function syncLinkedUser(Student $student, bool $createIfMissing = false): void
     {
-        $user = $student->user;
-
-        if (! $user) {
-            return;
-        }
-
-        $updates = [
-            'name' => $student->full_name,
-            'status' => $student->status,
-        ];
-
-        if (filled($student->email)) {
-            $updates['email'] = $student->email;
-        }
-
-        $user->update($updates);
+        app(MobileAccountProvisioningService::class)->sync($student, RoleName::Student, $createIfMissing);
     }
 
     /**
@@ -277,20 +265,34 @@ class StudentManagementService
                 'ended_at' => $startedAt,
             ]);
 
-        StudentClassroomAssignment::query()->updateOrCreate(
-            [
-                'student_id' => $student->id,
-                'academic_year_id' => $student->academic_year_id,
-                'classroom_id' => $student->classroom_id,
-                'started_at' => $startedAt,
-            ],
-            [
+        $assignment = StudentClassroomAssignment::query()
+            ->where('student_id', $student->id)
+            ->where('academic_year_id', $student->academic_year_id)
+            ->where('classroom_id', $student->classroom_id)
+            ->whereDate('started_at', $startedAt)
+            ->first();
+
+        if ($assignment instanceof StudentClassroomAssignment) {
+            $assignment->update([
                 'institution_id' => $student->institution_id,
                 'ended_at' => $endedAt,
                 'notes' => $attributes['assignment_notes'] ?? 'Sinkron dari form manajemen siswa.',
                 'is_active' => true,
-            ],
-        );
+            ]);
+
+            return;
+        }
+
+        StudentClassroomAssignment::query()->create([
+            'student_id' => $student->id,
+            'institution_id' => $student->institution_id,
+            'academic_year_id' => $student->academic_year_id,
+            'classroom_id' => $student->classroom_id,
+            'started_at' => $startedAt,
+            'ended_at' => $endedAt,
+            'notes' => $attributes['assignment_notes'] ?? 'Sinkron dari form manajemen siswa.',
+            'is_active' => true,
+        ]);
     }
 
     /**

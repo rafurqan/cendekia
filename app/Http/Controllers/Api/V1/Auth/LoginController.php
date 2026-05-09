@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Auth\LoginRequest;
 use App\Http\Resources\Api\AuthUserResource;
 use App\Services\ApiAuthService;
+use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,7 +22,7 @@ class LoginController extends Controller
             userAgent: $request->userAgent(),
         );
 
-        return new JsonResponse([
+        return ApiResponse::data([
             'user' => new AuthUserResource($payload['user']),
             'access_token' => $payload['access_token'],
             'refresh_token' => $payload['refresh_token'],

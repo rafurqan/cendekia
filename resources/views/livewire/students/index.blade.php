@@ -44,6 +44,17 @@
                 @endcan
             </div>
 
+            <x-admin.excel-actions
+                class="mt-5"
+                title="Import/export data siswa"
+                description="Import Excel memakai NIS sebagai kunci update, lalu mengaitkan siswa ke instansi, tahun ajaran, kelas, dan kartu bila kolomnya diisi."
+                :template-href="route('students.excel.template')"
+                :export-href="route('students.excel.export')"
+                :import-action="route('students.excel.import')"
+                input-id="students-excel-import"
+                :can-import="auth()->user()?->can(\App\Enums\PermissionName::StudentsCreate->value) && auth()->user()?->can(\App\Enums\PermissionName::StudentsUpdate->value)"
+            />
+
             <x-admin.filter-toolbar>
                 <x-slot:search>
                     <x-admin.search-input

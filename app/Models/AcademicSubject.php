@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'institution_id',
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'major_id',
     'code',
     'name',
+    'category',
+    'description',
     'weekly_hours',
     'sort_order',
     'is_active',
@@ -23,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class AcademicSubject extends Model
 {
     use HasUuids;
+    use SoftDeletes;
 
     protected $keyType = 'string';
 
@@ -75,6 +79,22 @@ class AcademicSubject extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(AcademicSchedule::class);
+    }
+
+    /**
+     * @return HasMany<SubjectOffering, $this>
+     */
+    public function offerings(): HasMany
+    {
+        return $this->hasMany(SubjectOffering::class, 'subject_id');
+    }
+
+    /**
+     * @return HasMany<TeachingAssignment, $this>
+     */
+    public function teachingAssignments(): HasMany
+    {
+        return $this->hasMany(TeachingAssignment::class, 'subject_id');
     }
 
     #[Scope]

@@ -5,12 +5,13 @@ namespace App\Livewire\Ppdb;
 use App\Enums\PermissionName;
 use App\Events\ActivityOccurred;
 use App\Livewire\Concerns\InteractsWithPerPage;
+use App\Livewire\Concerns\ScopesInstitutionAccess;
 use App\Models\AcademicYear;
 use App\Models\PpdbRegistration;
 use App\Models\PpdbRegistrationPayment;
-use App\Models\StaffInstitution;
 use App\Repositories\PpdbRegistrationRepository;
 use App\Services\PpdbRegistrationService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,7 @@ use Livewire\WithPagination;
 class ApplicantsIndex extends Component
 {
     use InteractsWithPerPage;
+    use ScopesInstitutionAccess;
     use WithPagination;
 
     public string $search = '';
@@ -55,11 +57,17 @@ class ApplicantsIndex extends Component
 
     public bool $canUpdate = false;
 
+    public bool $canUpdateStatus = false;
+
+    public bool $canValidatePayment = false;
+
     public function mount(): void
     {
         Gate::authorize(PermissionName::PpdbView->value);
 
         $this->canUpdate = Gate::allows(PermissionName::PpdbUpdate->value);
+        $this->canUpdateStatus = $this->canUpdate || Gate::allows(PermissionName::PpdbStatusUpdate->value);
+        $this->canValidatePayment = $this->canUpdate || Gate::allows(PermissionName::PpdbPaymentValidate->value);
         $this->initializePerPage();
     }
 
@@ -68,6 +76,7 @@ class ApplicantsIndex extends Component
         $registrationService = app(PpdbRegistrationService::class);
         $selectedRegistration = $this->selectedRegistration();
         $workflowStatusOptions = $registrationService->workflowStatusOptions($selectedRegistration?->setting);
+        $institutionId = $this->effectiveInstitutionFilter($this->institutionFilter);
 
         if ($selectedRegistration && ! array_key_exists($selectedRegistration->status, $workflowStatusOptions)) {
             $workflowStatusOptions = [
@@ -78,7 +87,7 @@ class ApplicantsIndex extends Component
 
         $registrationResult = app(PpdbRegistrationRepository::class)->paginateForManagement(
             search: $this->search,
-            institutionId: $this->institutionFilter,
+            institutionId: $institutionId,
             academicYearId: $this->academicYearFilter,
             status: $this->statusFilter,
             page: $this->getPage(),
@@ -87,7 +96,7 @@ class ApplicantsIndex extends Component
 
         return view('livewire.ppdb.applicants-index', [
             'registrationResult' => $registrationResult,
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => $this->institutionOptions(),
             'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
             'selectedRegistration' => $selectedRegistration,
             'reRegistrationSummary' => $selectedRegistration ? $registrationService->reRegistrationSummary($selectedRegistration) : null,
@@ -97,10 +106,10 @@ class ApplicantsIndex extends Component
             'paymentStatusOptions' => $registrationService->paymentStatusOptions(),
             'paymentMethodOptions' => $registrationService->paymentMethodOptions(),
             'stats' => [
-                'total' => PpdbRegistration::query()->count(),
-                'today' => PpdbRegistration::query()->whereDate('submitted_at', today())->count(),
-                'institutions' => PpdbRegistration::query()->distinct('institution_id')->count('institution_id'),
-                'needs_review' => PpdbRegistration::query()->whereNotIn('status', array_keys($registrationService->terminalStatusOptions()))->count(),
+                'total' => $this->institutionScopedCount(PpdbRegistration::class),
+                'today' => $this->institutionScopedCount(PpdbRegistration::class, fn ($query) => $query->whereDate('submitted_at', today())),
+                'institutions' => $this->applyInstitutionScope(PpdbRegistration::query())->distinct('institution_id')->count('institution_id'),
+                'needs_review' => $this->institutionScopedCount(PpdbRegistration::class, fn ($query) => $query->whereNotIn('status', array_keys($registrationService->terminalStatusOptions()))),
             ],
             'registrationService' => $registrationService,
         ]);
@@ -112,14 +121,20 @@ class ApplicantsIndex extends Component
 
         $this->selectedRegistrationId = $registrationId;
 
-        if ($registration = $this->selectedRegistration()) {
-            $this->status = $registration->status;
-            $this->internalNotes = (string) $registration->internal_notes;
-            $this->resetPaymentForm($registration);
-            $this->voidPaymentId = '';
-            $this->voidReason = '';
-            $this->cardNumber = '';
+        $registration = $this->selectedRegistration();
+
+        if (! $registration) {
+            $this->clearDetails();
+
+            return;
         }
+
+        $this->status = $registration->status;
+        $this->internalNotes = (string) $registration->internal_notes;
+        $this->resetPaymentForm($registration);
+        $this->voidPaymentId = '';
+        $this->voidReason = '';
+        $this->cardNumber = '';
     }
 
     public function clearDetails(): void
@@ -135,7 +150,7 @@ class ApplicantsIndex extends Component
 
     public function updateWorkflow(): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizeStatusUpdate();
 
         $registration = $this->selectedRegistration();
 
@@ -183,7 +198,7 @@ class ApplicantsIndex extends Component
 
     public function updatePayment(): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $validated = $this->validate([
             'paymentForm.amount' => ['required', 'integer', 'min:1'],
@@ -217,7 +232,7 @@ class ApplicantsIndex extends Component
 
     public function prepareVoidPayment(string $paymentId): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $this->voidPaymentId = $paymentId;
         $this->voidReason = '';
@@ -225,7 +240,7 @@ class ApplicantsIndex extends Component
 
     public function voidPayment(): void
     {
-        Gate::authorize(PermissionName::PpdbUpdate->value);
+        $this->authorizePaymentValidation();
 
         $this->validate([
             'voidReason' => ['required', 'string', 'max:2000'],
@@ -233,9 +248,9 @@ class ApplicantsIndex extends Component
             'voidReason' => 'alasan pembatalan',
         ]);
 
-        $payment = PpdbRegistrationPayment::query()->find($this->voidPaymentId);
+        $payment = PpdbRegistrationPayment::query()->with('registration')->find($this->voidPaymentId);
 
-        if (! $payment) {
+        if (! $payment || ! $this->canAccessInstitutionId($payment->registration?->institution_id)) {
             return;
         }
 
@@ -308,9 +323,15 @@ class ApplicantsIndex extends Component
             return null;
         }
 
-        return app(PpdbRegistrationRepository::class)
+        $registration = app(PpdbRegistrationRepository::class)
             ->findById($this->selectedRegistrationId)
             ->data();
+
+        if (! $registration instanceof PpdbRegistration) {
+            return null;
+        }
+
+        return $this->canAccessInstitutionId($registration->institution_id) ? $registration : null;
     }
 
     protected function resetPaymentForm(?PpdbRegistration $registration = null): void
@@ -325,5 +346,19 @@ class ApplicantsIndex extends Component
             'paid_at' => now()->format('Y-m-d'),
             'notes' => '',
         ];
+    }
+
+    protected function authorizeStatusUpdate(): void
+    {
+        if (! $this->canUpdateStatus) {
+            throw new AuthorizationException;
+        }
+    }
+
+    protected function authorizePaymentValidation(): void
+    {
+        if (! $this->canValidatePayment) {
+            throw new AuthorizationException;
+        }
     }
 }

@@ -19,6 +19,22 @@ use Illuminate\Support\Str;
 
 class PpdbWebSettingsService
 {
+    public function forInstitutionOrDefault(StaffInstitution $institution): PpdbWebSetting
+    {
+        $setting = PpdbWebSetting::query()
+            ->where('institution_id', $institution->id)
+            ->first();
+
+        if ($setting instanceof PpdbWebSetting) {
+            return $setting->fresh(['institution', 'academicYear']);
+        }
+
+        return new PpdbWebSetting([
+            'institution_id' => $institution->id,
+            ...PpdbWebSettingDefaults::make($institution, $this->activeAcademicYear()),
+        ]);
+    }
+
     public function forInstitution(StaffInstitution $institution): PpdbWebSetting
     {
         $setting = PpdbWebSetting::query()->firstOrCreate(

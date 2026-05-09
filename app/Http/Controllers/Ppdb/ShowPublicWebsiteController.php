@@ -20,8 +20,11 @@ class ShowPublicWebsiteController extends Controller
     ): View {
         abort_unless($institution->is_active, 404);
 
-        $setting = $settingsService->forInstitution($institution);
-        $analyticsService->recordLandingVisit($setting, $request);
+        $setting = $settingsService->forInstitutionOrDefault($institution);
+
+        if ($setting->exists) {
+            $analyticsService->recordLandingVisit($setting, $request);
+        }
 
         $acceptedStudents = Student::query()
             ->where('institution_id', $institution->id)

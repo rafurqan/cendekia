@@ -5,7 +5,7 @@ namespace App\Livewire\Teachers;
 use App\Enums\PermissionName;
 use App\Enums\UserStatus;
 use App\Livewire\Concerns\InteractsWithPerPage;
-use App\Models\StaffInstitution;
+use App\Livewire\Concerns\ScopesInstitutionAccess;
 use App\Models\Teacher;
 use App\Models\TeacherType;
 use App\Repositories\TeacherRepository;
@@ -17,6 +17,7 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use InteractsWithPerPage;
+    use ScopesInstitutionAccess;
     use WithPagination;
 
     public string $search = '';
@@ -36,10 +37,12 @@ class Index extends Component
 
     public function render(): View
     {
+        $institutionId = $this->effectiveInstitutionFilter($this->institutionFilter);
+
         $teacherResult = app(TeacherRepository::class)->paginateForManagement(
             search: $this->search,
             status: $this->statusFilter,
-            institutionId: $this->institutionFilter,
+            institutionId: $institutionId,
             teacherTypeId: $this->teacherTypeFilter,
             page: $this->getPage(),
             perPage: $this->perPage,
@@ -47,7 +50,7 @@ class Index extends Component
 
         return view('livewire.teachers.index', [
             'teacherResult' => $teacherResult,
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => $this->institutionOptions(),
             'teacherTypes' => TeacherType::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'statusOptions' => [
                 UserStatus::Active->value => 'Aktif',
@@ -56,10 +59,10 @@ class Index extends Component
             ],
             'perPageOptions' => $this->perPageOptions(),
             'stats' => [
-                'total' => Teacher::query()->count(),
-                'active' => Teacher::query()->where('status', UserStatus::Active->value)->count(),
-                'linked_users' => Teacher::query()->whereHas('user')->count(),
-                'card_assigned' => Teacher::query()->whereHas('memberCard')->count(),
+                'total' => $this->institutionScopedCount(Teacher::class),
+                'active' => $this->institutionScopedCount(Teacher::class, fn ($query) => $query->where('status', UserStatus::Active->value)),
+                'linked_users' => $this->institutionScopedCount(Teacher::class, fn ($query) => $query->whereHas('user')),
+                'card_assigned' => $this->institutionScopedCount(Teacher::class, fn ($query) => $query->whereHas('memberCard')),
             ],
             'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);

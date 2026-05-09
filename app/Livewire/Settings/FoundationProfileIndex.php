@@ -80,7 +80,7 @@ class FoundationProfileIndex extends Component
     {
         $institutions = $this->institutions();
         $institutionProfiles = $institutions->map(function (StaffInstitution $institution): array {
-            $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+            $setting = app(PpdbWebSettingsService::class)->forInstitutionOrDefault($institution);
 
             return [
                 'institution' => $institution,

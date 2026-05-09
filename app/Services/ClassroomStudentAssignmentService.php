@@ -22,7 +22,7 @@ class ClassroomStudentAssignmentService
         ?string $endedAt = null,
         ?string $notes = null,
     ): int {
-        $classroom = $classroom->loadMissing(['academicYear', 'gradeLevel', 'major']);
+        $classroom = $classroom->loadMissing(['academicYear', 'academicPeriod', 'gradeLevel', 'major']);
         $studentIds = collect($studentIds)->filter()->unique()->values()->all();
 
         if ($studentIds === []) {
@@ -42,6 +42,18 @@ class ClassroomStudentAssignmentService
             ]);
         }
 
+        $activeCount = StudentClassroomAssignment::query()
+            ->where('classroom_id', $classroom->id)
+            ->where('academic_period_id', $classroom->academic_period_id)
+            ->where('status', 'ACTIVE')
+            ->count();
+
+        if ($classroom->capacity > 0 && ($activeCount + $students->count()) > $classroom->capacity) {
+            throw ValidationException::withMessages([
+                'selectedStudentIds' => 'Kapasitas kelas tidak cukup untuk jumlah siswa yang dipilih.',
+            ]);
+        }
+
         $startedDate = Carbon::parse($startedAt)->toDateString();
         $endedDate = blank($endedAt) ? null : Carbon::parse((string) $endedAt)->toDateString();
         $assignmentNotes = $this->nullableSquish($notes) ?? 'Penempatan dari halaman kelas tahun ajaran.';
@@ -57,28 +69,38 @@ class ClassroomStudentAssignmentService
 
                 StudentClassroomAssignment::query()
                     ->where('student_id', $student->id)
-                    ->where('is_active', true)
+                    ->where(function ($query): void {
+                        $query->where('is_active', true)->orWhere('status', 'ACTIVE');
+                    })
                     ->where(function ($query) use ($classroom, $startedDate): void {
                         $query
-                            ->where('academic_year_id', '!=', $classroom->academic_year_id)
+                            ->where('academic_period_id', '!=', $classroom->academic_period_id)
+                            ->orWhere('academic_year_id', '!=', $classroom->academic_year_id)
                             ->orWhere('classroom_id', '!=', $classroom->id)
                             ->orWhere('started_at', '!=', $startedDate);
                     })
                     ->update([
                         'is_active' => false,
+                        'status' => 'MOVED',
                         'ended_at' => $startedDate,
+                        'ended_at_time' => Carbon::parse($startedDate)->startOfDay(),
                     ]);
 
                 StudentClassroomAssignment::query()->updateOrCreate(
                     [
                         'student_id' => $student->id,
                         'academic_year_id' => $classroom->academic_year_id,
+                        'academic_period_id' => $classroom->academic_period_id,
                         'classroom_id' => $classroom->id,
                         'started_at' => $startedDate,
                     ],
                     [
                         'institution_id' => $classroom->institution_id,
                         'ended_at' => $endedDate,
+                        'status' => 'ACTIVE',
+                        'enrolled_at' => Carbon::parse($startedDate)->startOfDay(),
+                        'ended_at_time' => $endedDate ? Carbon::parse($endedDate)->endOfDay() : null,
+                        'source' => 'MANUAL',
                         'notes' => $assignmentNotes,
                         'is_active' => true,
                     ],
@@ -112,7 +134,9 @@ class ClassroomStudentAssignmentService
         return DB::transaction(function () use ($classroom, $student, $endedDate, $assignmentNotes): Student {
             $updates = [
                 'is_active' => false,
+                'status' => 'WITHDRAWN',
                 'ended_at' => $endedDate,
+                'ended_at_time' => Carbon::parse($endedDate)->endOfDay(),
             ];
 
             if ($assignmentNotes !== null) {
@@ -122,8 +146,11 @@ class ClassroomStudentAssignmentService
             StudentClassroomAssignment::query()
                 ->where('student_id', $student->id)
                 ->where('academic_year_id', $classroom->academic_year_id)
+                ->where('academic_period_id', $classroom->academic_period_id)
                 ->where('classroom_id', $classroom->id)
-                ->where('is_active', true)
+                ->where(function ($query): void {
+                    $query->where('is_active', true)->orWhere('status', 'ACTIVE');
+                })
                 ->update($updates);
 
             $student->update([

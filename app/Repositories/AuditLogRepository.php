@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\AuditLog;
 use App\Support\Results\PaginatedResult;
+use Illuminate\Support\Collection;
 
 class AuditLogRepository extends EloquentRepository
 {
@@ -27,5 +28,18 @@ class AuditLogRepository extends EloquentRepository
             ->orderByDesc('happened_at');
 
         return $this->paginate($query, $page, $perPage);
+    }
+
+    /**
+     * @return Collection<int, string>
+     */
+    public function categoryOptions(): Collection
+    {
+        return AuditLog::query()
+            ->whereNotNull('category')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->values();
     }
 }

@@ -1,6 +1,10 @@
 <div class="space-y-6">
     @php
         $tableLoadingTargets = 'search,categoryFilter,perPage,gotoPage,nextPage,previousPage';
+        $exportUrl = route('audit-logs.export', array_filter([
+            'search' => $search,
+            'category' => $categoryFilter,
+        ], fn ($value) => filled($value)));
     @endphp
 
     <section class="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 shadow-sm">
@@ -12,9 +16,20 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="border-b border-slate-200 px-6 py-5">
-            <div>
-                <h3 class="text-lg font-semibold text-slate-900">Riwayat Audit</h3>
-                <p class="mt-1 text-sm text-slate-500">Pantau aktivitas auth, perubahan user, dan perubahan role dari satu tempat.</p>
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-slate-900">Riwayat Audit</h3>
+                    <p class="mt-1 text-sm text-slate-500">Pantau aktivitas auth, perubahan user, dan perubahan role dari satu tempat.</p>
+                </div>
+
+                <a
+                    href="{{ $exportUrl }}"
+                    class="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100"
+                    wire:loading.class="pointer-events-none opacity-50"
+                    wire:target="{{ $tableLoadingTargets }}"
+                >
+                    Download CSV
+                </a>
             </div>
 
             <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_160px]">

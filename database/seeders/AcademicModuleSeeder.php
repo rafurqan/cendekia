@@ -20,13 +20,21 @@ use App\Models\GradeLevel;
 use App\Models\Major;
 use App\Models\StaffInstitution;
 use App\Models\Student;
+use App\Models\StudentClassroomAssignment;
 use App\Models\Teacher;
+use App\Models\TeachingAssignment;
+use App\Services\AcademicPlanningService;
 use Illuminate\Database\Seeder;
 
 class AcademicModuleSeeder extends Seeder
 {
     public function run(): void
     {
+        $planning = app(AcademicPlanningService::class);
+        $this->seedCurriculumAndPeriods($planning);
+        $this->syncClassroomPeriods($planning);
+        $this->syncStudentEnrollmentPeriods();
+
         $classroom = Classroom::query()
             ->where('code', '10-ipa-1')
             ->whereHas('institution', fn ($query) => $query->where('code', 'boarding-school'))
@@ -45,8 +53,94 @@ class AcademicModuleSeeder extends Seeder
             );
         }
 
-        $this->seedSchedules($institution?->id);
+        $this->seedOfferingsAndTeachingAssignments($planning);
+        $this->seedSchedules($institution?->id, $planning);
+        $this->seedHomerooms($planning);
         $this->seedRemainingFoundation($institution?->id);
+    }
+
+    protected function seedCurriculumAndPeriods(AcademicPlanningService $planning): void
+    {
+        $curriculum = $planning->ensureDefaultCurriculums();
+
+        $settings = [
+            'school' => [
+                'level' => 'SD',
+                'has_majors' => false,
+                'jp_duration_minutes' => 35,
+                'lesson_start_time' => '07:00:00',
+                'lesson_breaks' => [
+                    ['start_time' => '09:20', 'end_time' => '09:40'],
+                    ['start_time' => '11:25', 'end_time' => '12:00'],
+                ],
+                'jp_per_day_max' => 8,
+            ],
+            'madrasah' => [
+                'level' => 'SMP',
+                'has_majors' => false,
+                'jp_duration_minutes' => 40,
+                'lesson_start_time' => '07:00:00',
+                'lesson_breaks' => [
+                    ['start_time' => '09:00', 'end_time' => '09:20'],
+                    ['start_time' => '11:20', 'end_time' => '12:00'],
+                ],
+                'jp_per_day_max' => 9,
+            ],
+            'boarding-school' => [
+                'level' => 'SMA',
+                'has_majors' => true,
+                'jp_duration_minutes' => 45,
+                'lesson_start_time' => '07:00:00',
+                'lesson_breaks' => [
+                    ['start_time' => '08:30', 'end_time' => '08:45'],
+                    ['start_time' => '11:45', 'end_time' => '12:30'],
+                ],
+                'jp_per_day_max' => 10,
+            ],
+        ];
+
+        StaffInstitution::query()->get()->each(function (StaffInstitution $institution) use ($planning, $curriculum, $settings): void {
+            $planning->configureInstitution($institution, [
+                ...($settings[$institution->code] ?? []),
+                'academic_term_mode' => 'SEMESTER',
+                'terms_per_year' => 2,
+                'default_curriculum_id' => $curriculum->id,
+                'school_days' => ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
+            ]);
+
+            $planning->ensureAcademicPeriodsForInstitution($institution);
+        });
+    }
+
+    protected function syncClassroomPeriods(AcademicPlanningService $planning): void
+    {
+        Classroom::query()
+            ->with(['institution', 'academicYear'])
+            ->get()
+            ->each(fn (Classroom $classroom) => $planning->ensureClassroomPeriod($classroom));
+    }
+
+    protected function syncStudentEnrollmentPeriods(): void
+    {
+        StudentClassroomAssignment::query()
+            ->with('classroom')
+            ->get()
+            ->each(function (StudentClassroomAssignment $assignment): void {
+                $periodId = $assignment->classroom?->academic_period_id;
+
+                if (! $periodId) {
+                    return;
+                }
+
+                $assignment->update([
+                    'academic_period_id' => $periodId,
+                    'status' => 'ACTIVE',
+                    'enrolled_at' => $assignment->started_at?->startOfDay(),
+                    'ended_at_time' => $assignment->ended_at?->endOfDay(),
+                    'source' => 'MANUAL',
+                    'is_active' => true,
+                ]);
+            });
     }
 
     /**
@@ -61,6 +155,8 @@ class AcademicModuleSeeder extends Seeder
                 'major_id' => null,
                 'code' => 'BIN',
                 'name' => 'Bahasa Indonesia',
+                'category' => 'WAJIB_NASIONAL',
+                'description' => 'Bahasa Indonesia sebagai mapel wajib nasional.',
                 'weekly_hours' => 4,
                 'sort_order' => 10,
                 'is_active' => true,
@@ -71,6 +167,8 @@ class AcademicModuleSeeder extends Seeder
                 'major_id' => null,
                 'code' => 'MTK',
                 'name' => 'Matematika',
+                'category' => 'WAJIB_NASIONAL',
+                'description' => 'Matematika sebagai mapel wajib nasional.',
                 'weekly_hours' => 5,
                 'sort_order' => 20,
                 'is_active' => true,
@@ -81,6 +179,8 @@ class AcademicModuleSeeder extends Seeder
                 'major_id' => $scienceMajorId,
                 'code' => 'IPA',
                 'name' => 'Ilmu Pengetahuan Alam',
+                'category' => 'WAJIB_PEMINATAN',
+                'description' => 'Mapel peminatan IPA untuk kelas sains.',
                 'weekly_hours' => 5,
                 'sort_order' => 30,
                 'is_active' => true,
@@ -91,6 +191,8 @@ class AcademicModuleSeeder extends Seeder
                 'major_id' => null,
                 'code' => 'BIG',
                 'name' => 'Bahasa Inggris',
+                'category' => 'WAJIB_NASIONAL',
+                'description' => 'Bahasa Inggris sebagai mapel wajib sekolah.',
                 'weekly_hours' => 3,
                 'sort_order' => 40,
                 'is_active' => true,
@@ -98,7 +200,31 @@ class AcademicModuleSeeder extends Seeder
         ];
     }
 
-    protected function seedSchedules(?string $institutionId): void
+    protected function seedOfferingsAndTeachingAssignments(AcademicPlanningService $planning): void
+    {
+        Classroom::query()
+            ->with(['institution', 'academicYear', 'gradeLevel', 'major'])
+            ->get()
+            ->each(function (Classroom $classroom) use ($planning): void {
+                $subjects = AcademicSubject::query()
+                    ->where('institution_id', $classroom->institution_id)
+                    ->where(function ($query) use ($classroom): void {
+                        $query->whereNull('grade_level_id')->orWhere('grade_level_id', $classroom->grade_level_id);
+                    })
+                    ->where(function ($query) use ($classroom): void {
+                        $query->whereNull('major_id')->orWhere('major_id', $classroom->major_id);
+                    })
+                    ->where('is_active', true)
+                    ->get();
+
+                foreach ($subjects as $subject) {
+                    $offering = $planning->ensureSubjectOffering($subject, $classroom);
+                    $planning->ensureTeachingAssignment($classroom, $subject, $offering);
+                }
+            });
+    }
+
+    protected function seedSchedules(?string $institutionId, AcademicPlanningService $planning): void
     {
         $references = [
             'academic_year_id' => AcademicYear::query()->where('name', '2026/2027')->value('id'),
@@ -120,7 +246,7 @@ class AcademicModuleSeeder extends Seeder
         }
 
         foreach ($this->schedules($institutionId, $references) as $schedule) {
-            AcademicSchedule::query()->updateOrCreate(
+            $legacySchedule = AcademicSchedule::query()->updateOrCreate(
                 [
                     'academic_year_id' => $schedule['academic_year_id'],
                     'classroom_id' => $schedule['classroom_id'],
@@ -130,7 +256,42 @@ class AcademicModuleSeeder extends Seeder
                 ],
                 $schedule,
             );
+
+            $planning->syncScheduleEntryFromLegacy($legacySchedule);
         }
+
+        $mathAssignment = TeachingAssignment::query()
+            ->where('classroom_id', $references['classroom_id'])
+            ->where('subject_id', $references['subject_mtk_id'])
+            ->first();
+
+        if ($mathAssignment) {
+            $planning->assignTeachingTeacher(
+                assignment: $mathAssignment,
+                teacherId: $references['teacher_language_id'],
+                role: 'CO_TEACHER',
+                startDate: '2026-07-01',
+                weeklyJpShare: 1,
+            );
+        }
+    }
+
+    protected function seedHomerooms(AcademicPlanningService $planning): void
+    {
+        $classroom = Classroom::query()->where('code', '10-ipa-1')->first();
+        $teacher = Teacher::query()->where('employee_number', 'GRU-2026-0002')->first();
+
+        if (! $classroom || ! $teacher) {
+            return;
+        }
+
+        $planning->assignHomeroom(
+            classroom: $classroom,
+            teacherId: $teacher->id,
+            role: 'PRIMARY',
+            startDate: $classroom->academicPeriod?->start_date?->toDateString() ?? '2026-07-01',
+            notes: 'Wali kelas utama dari seeder akademik.',
+        );
     }
 
     protected function seedRemainingFoundation(?string $institutionId): void
@@ -265,6 +426,8 @@ class AcademicModuleSeeder extends Seeder
                 'academic_subject_id' => $references['subject_mtk_id'],
                 'teacher_id' => $references['teacher_math_id'],
                 'day_of_week' => AcademicWeekday::Monday->value,
+                'start_slot_number' => 1,
+                'jp_count' => 2,
                 'start_time' => '07:00',
                 'end_time' => '08:30',
                 'room' => 'Ruang 10 IPA 1',
@@ -279,8 +442,10 @@ class AcademicModuleSeeder extends Seeder
                 'academic_subject_id' => $references['subject_bin_id'],
                 'teacher_id' => $references['teacher_language_id'],
                 'day_of_week' => AcademicWeekday::Monday->value,
-                'start_time' => '08:45',
-                'end_time' => '10:15',
+                'start_slot_number' => 3,
+                'jp_count' => 2,
+                'start_time' => '08:30',
+                'end_time' => '10:00',
                 'room' => 'Ruang 10 IPA 1',
                 'notes' => 'Sesi reguler kelas.',
                 'sort_order' => 20,
@@ -293,6 +458,8 @@ class AcademicModuleSeeder extends Seeder
                 'academic_subject_id' => $references['subject_ipa_id'],
                 'teacher_id' => $references['teacher_math_id'],
                 'day_of_week' => AcademicWeekday::Tuesday->value,
+                'start_slot_number' => 1,
+                'jp_count' => 2,
                 'start_time' => '07:00',
                 'end_time' => '08:30',
                 'room' => 'Laboratorium IPA',
@@ -307,8 +474,10 @@ class AcademicModuleSeeder extends Seeder
                 'academic_subject_id' => $references['subject_big_id'],
                 'teacher_id' => $references['teacher_language_id'],
                 'day_of_week' => AcademicWeekday::Wednesday->value,
-                'start_time' => '10:30',
-                'end_time' => '12:00',
+                'start_slot_number' => 5,
+                'jp_count' => 2,
+                'start_time' => '10:00',
+                'end_time' => '11:30',
                 'room' => 'Ruang Bahasa',
                 'notes' => 'Sesi reguler kelas.',
                 'sort_order' => 40,

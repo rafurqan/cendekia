@@ -59,6 +59,26 @@ class AcademicScheduleManagementTest extends TestCase
         $this->actingAs($this->admin);
 
         Livewire::test(ScheduleIndex::class)
+            ->call('openScheduleConfigModal', $classroom->institution_id)
+            ->assertSet('showScheduleConfigModal', true)
+            ->set('scheduleConfigForm.lesson_start_time', '08:00')
+            ->set('scheduleConfigForm.jp_duration_minutes', 30)
+            ->set('scheduleConfigForm.jp_per_day_max', 10)
+            ->set('scheduleConfigForm.breaks.0.start_time', '09:00')
+            ->set('scheduleConfigForm.breaks.0.end_time', '09:15')
+            ->set('scheduleConfigForm.breaks.1.start_time', '10:30')
+            ->set('scheduleConfigForm.breaks.1.end_time', '10:45')
+            ->call('saveScheduleConfig')
+            ->assertHasNoErrors()
+            ->assertSet('showScheduleConfigModal', false);
+
+        $classroom->institution->refresh();
+        $this->assertSame([
+            ['start_time' => '09:00', 'end_time' => '09:15'],
+            ['start_time' => '10:30', 'end_time' => '10:45'],
+        ], $classroom->institution->lesson_breaks);
+
+        Livewire::test(ScheduleIndex::class)
             ->call('openCreateScheduleModal')
             ->assertSet('showFormModal', true)
             ->set('scheduleForm.institution_id', $classroom->institution_id)
@@ -67,8 +87,8 @@ class AcademicScheduleManagementTest extends TestCase
             ->set('scheduleForm.academic_subject_id', $subjectEnglish->id)
             ->set('scheduleForm.teacher_id', $teacherLanguage->id)
             ->set('scheduleForm.day_of_week', (string) AcademicWeekday::Thursday->value)
-            ->set('scheduleForm.start_time', '07:15')
-            ->set('scheduleForm.end_time', '08:45')
+            ->set('scheduleForm.start_slot_number', 1)
+            ->set('scheduleForm.jp_count', 2)
             ->set('scheduleForm.room', 'Ruang Multimedia')
             ->set('scheduleForm.notes', 'Sesi tambahan bahasa.')
             ->set('scheduleForm.sort_order', 55)
@@ -80,7 +100,7 @@ class AcademicScheduleManagementTest extends TestCase
         $schedule = AcademicSchedule::query()
             ->where('classroom_id', $classroom->id)
             ->where('day_of_week', AcademicWeekday::Thursday->value)
-            ->where('start_time', '07:15:00')
+            ->where('start_time', '08:00:00')
             ->firstOrFail();
 
         Livewire::test(ScheduleIndex::class)
@@ -89,8 +109,8 @@ class AcademicScheduleManagementTest extends TestCase
             ->set('scheduleForm.academic_subject_id', $subjectIndonesian->id)
             ->set('scheduleForm.teacher_id', $teacherMath->id)
             ->set('scheduleForm.day_of_week', (string) AcademicWeekday::Friday->value)
-            ->set('scheduleForm.start_time', '09:30')
-            ->set('scheduleForm.end_time', '11:00')
+            ->set('scheduleForm.start_slot_number', 1)
+            ->set('scheduleForm.jp_count', 3)
             ->set('scheduleForm.room', 'Ruang Literasi')
             ->set('scheduleForm.notes', 'Sesi diperbarui untuk jadwal tetap.')
             ->set('scheduleForm.sort_order', 65)
@@ -106,8 +126,10 @@ class AcademicScheduleManagementTest extends TestCase
             'academic_subject_id' => $subjectIndonesian->id,
             'teacher_id' => $teacherMath->id,
             'day_of_week' => AcademicWeekday::Friday->value,
-            'start_time' => '09:30:00',
-            'end_time' => '11:00:00',
+            'start_slot_number' => 1,
+            'jp_count' => 3,
+            'start_time' => '08:00:00',
+            'end_time' => '09:45:00',
             'room' => 'Ruang Literasi',
             'notes' => 'Sesi diperbarui untuk jadwal tetap.',
             'sort_order' => 65,

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class AuditLogger
@@ -29,8 +30,12 @@ class AuditLogger
 
         return AuditLog::query()->create([
             'actor_user_id' => $actor?->getKey(),
+            'institution_id' => $this->resolveInstitutionId($actor, $subject, $context),
             'event_name' => $eventName,
             'category' => $category,
+            'severity' => $this->resolveSeverity($context),
+            'source' => $this->resolveSource($context),
+            'outcome' => $this->resolveOutcome($eventName, $context),
             'description' => $description,
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
@@ -41,7 +46,9 @@ class AuditLogger
             'user_agent' => $request?->userAgent(),
             'url' => $request?->fullUrl(),
             'method' => $request?->method(),
+            'request_id' => $this->resolveRequestId($context),
             'happened_at' => now(),
+            'retention_until' => $this->resolveRetentionUntil(),
         ]);
     }
 
@@ -154,6 +161,92 @@ class AuditLogger
         }
 
         return [null, null, null];
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function resolveInstitutionId(?User $actor, Model|string|null $subject, array $context): ?string
+    {
+        $contextInstitutionId = data_get($context, 'institution_id');
+
+        if (filled($contextInstitutionId)) {
+            return (string) $contextInstitutionId;
+        }
+
+        if ($subject instanceof Model && filled($subject->getAttribute('institution_id'))) {
+            return (string) $subject->getAttribute('institution_id');
+        }
+
+        $profileInstitutionId = data_get($actor?->profileable, 'institution_id');
+
+        return filled($profileInstitutionId) ? (string) $profileInstitutionId : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function resolveSeverity(array $context): string
+    {
+        $severity = (string) data_get($context, 'severity', 'info');
+
+        return in_array($severity, ['debug', 'info', 'notice', 'warning', 'error', 'critical'], true)
+            ? $severity
+            : 'info';
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function resolveSource(array $context): string
+    {
+        $source = (string) data_get($context, 'source', '');
+
+        if (in_array($source, ['web', 'api', 'mobile', 'queue', 'system'], true)) {
+            return $source;
+        }
+
+        $request = app()->bound('request') ? request() : null;
+
+        if (! $request) {
+            return 'system';
+        }
+
+        return $request->is('api/*') ? 'api' : 'web';
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function resolveOutcome(string $eventName, array $context): string
+    {
+        $outcome = (string) data_get($context, 'outcome', '');
+
+        if (in_array($outcome, ['success', 'failed', 'denied', 'pending'], true)) {
+            return $outcome;
+        }
+
+        return Str::contains($eventName, ['failed', 'denied', 'rejected'])
+            ? 'failed'
+            : 'success';
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function resolveRequestId(array $context): ?string
+    {
+        $requestId = data_get($context, 'request_id')
+            ?: (app()->bound('request') ? request()->headers->get('X-Request-Id') : null);
+
+        return filled($requestId) ? Str::limit((string) $requestId, 100, '') : null;
+    }
+
+    protected function resolveRetentionUntil(): Carbon
+    {
+        $days = max(1, (int) config('cendekia.audit.retention_days', 365));
+
+        return now()->addDays($days);
     }
 
     protected function resolveSubjectLabel(Model $subject): ?string

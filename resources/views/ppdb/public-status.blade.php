@@ -50,18 +50,23 @@
                     <div>
                         <p class="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Cek Status Pendaftaran</p>
                         <h2 class="mt-2 text-2xl font-semibold text-slate-950">Pantau alur pendaftaran PPDB</h2>
-                        <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500">Masukkan nomor pendaftaran untuk melihat posisi pendaftar pada alur pendaftaran, pembayaran, dan tahap penerimaan yang ditentukan panitia.</p>
+                        <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500">Masukkan nomor pendaftaran dan kode akses dari invoice agar status tidak bisa dibuka oleh pihak lain.</p>
                     </div>
 
                     <form method="GET" action="{{ route('ppdb.public.status', $institution->code) }}" class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <label for="registration-number" class="mb-2 block text-sm font-medium text-slate-700">Nomor pendaftaran</label>
-                        <div class="flex flex-col gap-2 sm:flex-row">
+                        <div class="flex flex-col gap-2">
                             <input id="registration-number" name="registration_number" type="text" value="{{ old('registration_number', $registrationNumber) }}" placeholder="Contoh: PPDB-2026-0001" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                            <label for="access-key" class="sr-only">Kode akses</label>
+                            <input id="access-key" name="access_key" type="text" value="" placeholder="Kode akses dari invoice" autocomplete="off" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
                             <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">
                                 Cek
                             </button>
                         </div>
                         @error('registration_number')
+                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                        @enderror
+                        @error('access_key')
                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                         @enderror
                     </form>

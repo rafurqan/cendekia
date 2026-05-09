@@ -17,7 +17,12 @@ class StaffProfileRepository extends EloquentRepository
         ?int $perPage = null,
     ): PaginatedResult {
         $query = StaffProfile::query()
-            ->with(['institution', 'rankGroup', 'educationLevel', 'staffType', 'memberCard', 'user'])
+            ->with([
+                'institution:id,name',
+                'staffType:id,name',
+                'memberCard:id,cardable_type,cardable_id,card_number',
+                'user:id,email,profileable_type,profileable_id',
+            ])
             ->when($search !== '', function ($builder) use ($search): void {
                 $builder->where(function ($staffQuery) use ($search): void {
                     $staffQuery

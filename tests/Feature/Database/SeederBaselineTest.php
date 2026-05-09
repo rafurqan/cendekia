@@ -24,6 +24,7 @@ use Database\Seeders\StudentMasterDataSeeder;
 use Database\Seeders\TeacherDummySeeder;
 use Database\Seeders\TeacherMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -133,5 +134,15 @@ class SeederBaselineTest extends TestCase
         $this->assertDatabaseHas('member_cards', [
             'card_number' => '400082938481',
         ]);
+
+        $studentCard = MemberCard::query()->where('card_number', '400082938481')->firstOrFail();
+        $teacherCard = MemberCard::query()->where('card_number', '200082938481')->firstOrFail();
+        $studentUser = User::query()->where('email', 'alya.putri@cendekia.local')->firstOrFail();
+        $teacherUser = User::query()->where('email', 'muhammad.iqbal@cendekia.local')->firstOrFail();
+
+        $this->assertTrue(Hash::check(env('SEED_MOBILE_PIN', '123456'), (string) $studentCard->pin_hash));
+        $this->assertTrue(Hash::check(env('SEED_MOBILE_PIN', '123456'), (string) $teacherCard->pin_hash));
+        $this->assertTrue($studentUser->hasRole(RoleName::Student->value));
+        $this->assertTrue($teacherUser->hasRole(RoleName::Teacher->value));
     }
 }

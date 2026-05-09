@@ -19,12 +19,12 @@
     <a
         href="{{ $href }}"
         @if ($navigate) wire:navigate @endif
-        {{ $attributes->class("inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1 {$variantClasses}") }}
+        {{ $attributes->class("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1 {$variantClasses}") }}
     >
 @else
     <button
         type="{{ $type }}"
-        {{ $attributes->class("inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1 {$variantClasses}") }}
+        {{ $attributes->class("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1 {$variantClasses}") }}
     >
 @endif
     @if ($icon === 'edit')

@@ -15,6 +15,25 @@ use Illuminate\Support\Facades\Storage;
 
 class InstitutionProfileService
 {
+    public function forInstitutionOrDefault(StaffInstitution $institution): InstitutionProfile
+    {
+        if (! Schema::hasTable('institution_profiles')) {
+            return new InstitutionProfile([
+                'institution_id' => $institution->id,
+                ...InstitutionProfileDefaults::make($institution),
+            ]);
+        }
+
+        $profile = InstitutionProfile::query()
+            ->where('institution_id', $institution->id)
+            ->first();
+
+        return $profile?->fresh(['institution']) ?? new InstitutionProfile([
+            'institution_id' => $institution->id,
+            ...InstitutionProfileDefaults::make($institution),
+        ]);
+    }
+
     public function forInstitution(StaffInstitution $institution): InstitutionProfile
     {
         if (! Schema::hasTable('institution_profiles')) {

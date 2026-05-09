@@ -13,7 +13,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'student_id',
     'institution_id',
     'academic_year_id',
+    'academic_period_id',
     'classroom_id',
+    'status',
+    'enrolled_at',
+    'ended_at_time',
+    'source',
+    'previous_enrollment_id',
     'started_at',
     'ended_at',
     'notes',
@@ -32,6 +38,8 @@ class StudentClassroomAssignment extends Model
         return [
             'started_at' => 'date',
             'ended_at' => 'date',
+            'enrolled_at' => 'datetime',
+            'ended_at_time' => 'datetime',
             'is_active' => 'boolean',
         ];
     }
@@ -61,11 +69,27 @@ class StudentClassroomAssignment extends Model
     }
 
     /**
+     * @return BelongsTo<AcademicPeriod, $this>
+     */
+    public function academicPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AcademicPeriod::class);
+    }
+
+    /**
      * @return BelongsTo<Classroom, $this>
      */
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(Classroom::class);
+    }
+
+    /**
+     * @return BelongsTo<StudentClassroomAssignment, $this>
+     */
+    public function previousEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'previous_enrollment_id');
     }
 
     #[Scope]

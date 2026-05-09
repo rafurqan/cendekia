@@ -3,12 +3,15 @@
 namespace Database\Seeders;
 
 use App\Enums\Gender;
+use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\EducationLevel;
 use App\Models\RankGroup;
 use App\Models\StaffInstitution;
 use App\Models\Teacher;
 use App\Models\TeacherType;
+use App\Services\MemberCardService;
+use App\Services\MobileAccountProvisioningService;
 use Illuminate\Database\Seeder;
 
 class TeacherDummySeeder extends Seeder
@@ -20,15 +23,17 @@ class TeacherDummySeeder extends Seeder
         foreach ($this->dummyTeachers($references) as $record) {
             $cardNumber = $record['card_number'] ?? null;
             $cardUid = $record['card_uid'] ?? null;
+            $cardPin = $record['card_pin'] ?? null;
 
-            unset($record['card_number'], $record['card_uid']);
+            unset($record['card_number'], $record['card_uid'], $record['card_pin']);
 
             $teacher = Teacher::query()->updateOrCreate(
                 ['employee_number' => $record['employee_number']],
                 $record,
             );
 
-            $this->syncCard($teacher, $cardNumber, $cardUid);
+            $this->syncCard($teacher, $cardNumber, $cardUid, $cardPin);
+            app(MobileAccountProvisioningService::class)->sync($teacher->fresh('memberCard'), RoleName::Teacher, filled($cardPin));
         }
     }
 
@@ -78,6 +83,7 @@ class TeacherDummySeeder extends Seeder
                 'teacher_type_id' => $references['teacher_subject_id'],
                 'card_number' => '200082938481',
                 'card_uid' => 'g1-g2-g3-g4-g5',
+                'card_pin' => env('SEED_MOBILE_PIN', '123456'),
                 'nip' => null,
                 'employee_type' => 'permanent',
             ],
@@ -102,6 +108,7 @@ class TeacherDummySeeder extends Seeder
                 'teacher_type_id' => $references['teacher_homeroom_id'],
                 'card_number' => '200082938482',
                 'card_uid' => 'g1-g2-g3-g4-g6',
+                'card_pin' => env('SEED_MOBILE_PIN', '123456'),
                 'nip' => null,
                 'employee_type' => 'permanent',
             ],
@@ -126,20 +133,15 @@ class TeacherDummySeeder extends Seeder
                 'teacher_type_id' => $references['teacher_counseling_id'],
                 'card_number' => '200082938483',
                 'card_uid' => 'g1-g2-g3-g4-g7',
+                'card_pin' => env('SEED_MOBILE_PIN', '123456'),
                 'nip' => null,
                 'employee_type' => 'contract',
             ],
         ];
     }
 
-    protected function syncCard(Teacher $teacher, ?string $cardNumber, ?string $cardUid): void
+    protected function syncCard(Teacher $teacher, ?string $cardNumber, ?string $cardUid, ?string $cardPin): void
     {
-        $teacher->memberCard()->updateOrCreate(
-            [],
-            [
-                'card_number' => (string) $cardNumber,
-                'card_uid' => $cardUid,
-            ],
-        );
+        app(MemberCardService::class)->sync($teacher, $cardNumber, $cardUid, $cardPin);
     }
 }

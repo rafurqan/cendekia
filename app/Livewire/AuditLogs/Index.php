@@ -28,7 +28,8 @@ class Index extends Component
 
     public function render(): View
     {
-        $auditLogResult = app(AuditLogRepository::class)->paginateForIndex(
+        $repository = app(AuditLogRepository::class);
+        $auditLogResult = $repository->paginateForIndex(
             search: $this->search,
             category: $this->categoryFilter,
             page: $this->getPage(),
@@ -38,7 +39,7 @@ class Index extends Component
         return view('livewire.audit-logs.index', [
             'auditLogResult' => $auditLogResult,
             'perPageOptions' => $this->perPageOptions(),
-            'categoryOptions' => ['access', 'auth'],
+            'categoryOptions' => $repository->categoryOptions()->whenEmpty(fn ($options) => collect(['access', 'auth'])),
         ]);
     }
 

@@ -63,9 +63,11 @@ class StudentMasterDataSeeder extends Seeder
             'madrasah_institution_id' => StaffInstitution::query()->where('code', 'madrasah')->valueOrFail('id'),
             'boarding_school_institution_id' => StaffInstitution::query()->where('code', 'boarding-school')->valueOrFail('id'),
             'academic_year_active_id' => AcademicYear::query()->where('name', '2026/2027')->valueOrFail('id'),
+            'academic_year_next_id' => AcademicYear::query()->where('name', '2027/2028')->valueOrFail('id'),
             'grade_7_id' => GradeLevel::query()->where('code', '7')->valueOrFail('id'),
             'grade_8_id' => GradeLevel::query()->where('code', '8')->valueOrFail('id'),
             'grade_10_id' => GradeLevel::query()->where('code', '10')->valueOrFail('id'),
+            'grade_11_id' => GradeLevel::query()->where('code', '11')->valueOrFail('id'),
             'major_science_id' => Major::query()->where('code', 'science')->valueOrFail('id'),
             'major_social_id' => Major::query()->where('code', 'social')->valueOrFail('id'),
         ];
@@ -117,6 +119,12 @@ class StudentMasterDataSeeder extends Seeder
                 'start_date' => '2026-07-01',
                 'end_date' => '2027-06-30',
                 'is_active' => true,
+            ],
+            [
+                'name' => '2027/2028',
+                'start_date' => '2027-07-01',
+                'end_date' => '2028-06-30',
+                'is_active' => false,
             ],
         ];
     }
@@ -229,6 +237,24 @@ class StudentMasterDataSeeder extends Seeder
                 'sort_order' => 40,
                 'is_active' => true,
             ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'grade_level_id' => $references['grade_11_id'],
+                'major_id' => $references['major_science_id'],
+                'code' => '11-ipa-1',
+                'name' => '11 IPA 1',
+                'sort_order' => 50,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'grade_level_id' => $references['grade_11_id'],
+                'major_id' => $references['major_social_id'],
+                'code' => '11-ips-1',
+                'name' => '11 IPS 1',
+                'sort_order' => 60,
+                'is_active' => true,
+            ],
         ];
     }
 
@@ -277,6 +303,26 @@ class StudentMasterDataSeeder extends Seeder
                 'code' => '10-ips-1',
                 'name' => '10 IPS 1',
                 'sort_order' => 40,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'academic_year_id' => $references['academic_year_next_id'],
+                'grade_level_id' => $references['grade_11_id'],
+                'major_id' => $references['major_science_id'],
+                'code' => '11-ipa-1',
+                'name' => '11 IPA 1',
+                'sort_order' => 50,
+                'is_active' => true,
+            ],
+            [
+                'institution_id' => $references['boarding_school_institution_id'],
+                'academic_year_id' => $references['academic_year_next_id'],
+                'grade_level_id' => $references['grade_11_id'],
+                'major_id' => $references['major_social_id'],
+                'code' => '11-ips-1',
+                'name' => '11 IPS 1',
+                'sort_order' => 60,
                 'is_active' => true,
             ],
         ];

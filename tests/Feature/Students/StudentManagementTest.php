@@ -22,6 +22,7 @@ use Database\Seeders\StaffMasterDataSeeder;
 use Database\Seeders\StudentMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -130,6 +131,8 @@ class StudentManagementTest extends TestCase
             ->set('dormRoomId', DormRoom::query()->first()?->id ?? '')
             ->set('cardNumber', '500082938481')
             ->set('cardUid', 'u1-u2-u3-u4-u5')
+            ->set('cardPin', '123456')
+            ->set('cardPinConfirmation', '123456')
             ->set('selectedTagIds', StudentTag::query()->take(2)->pluck('id')->all())
             ->set('fatherName', 'Ayah Siswa')
             ->set('fatherIdentityNumber', '3174012201900771')
@@ -147,6 +150,8 @@ class StudentManagementTest extends TestCase
 
         $this->assertSame('Siswa Baru', $student->full_name);
         $this->assertSame('500082938481', $student->memberCard?->card_number);
+        $this->assertTrue(Hash::check('123456', (string) $student->memberCard?->pin_hash));
+        $this->assertTrue($student->user?->hasRole(RoleName::Student->value) ?? false);
         $this->assertNotNull($student->photo_path);
         $this->assertCount(2, $student->fresh('tags')->tags);
         $this->assertCount(2, $student->fresh('guardians')->guardians);
@@ -163,6 +168,32 @@ class StudentManagementTest extends TestCase
             'actor_user_id' => $this->admin->id,
             'subject_label' => 'Siswa Baru',
         ]);
+    }
+
+    public function test_student_photo_must_match_allowed_image_mime_type(): void
+    {
+        $academicYear = AcademicYear::query()->where('name', '2026/2027')->firstOrFail();
+        $gradeLevel = GradeLevel::query()->where('code', '10')->firstOrFail();
+        $major = Major::query()->where('code', 'science')->firstOrFail();
+        $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(Form::class)
+            ->set('institutionId', (string) $classroom->institution_id)
+            ->set('fullName', 'Siswa Foto Berbahaya')
+            ->set('nis', 'SIS-MIME-001')
+            ->set('academicYearId', $academicYear->id)
+            ->set('gender', Gender::Female->value)
+            ->set('gradeLevelId', $gradeLevel->id)
+            ->set('majorId', $major->id)
+            ->set('classroomId', $classroom->id)
+            ->set('phone', '081200000001')
+            ->set('photo', UploadedFile::fake()->create('student-photo.jpg', 10, 'application/x-php'))
+            ->call('save')
+            ->assertHasErrors(['photo' => 'mimes']);
+
+        $this->assertDatabaseMissing('students', ['nis' => 'SIS-MIME-001']);
     }
 
     public function test_admin_can_update_student_from_dedicated_edit_form(): void

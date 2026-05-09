@@ -11,11 +11,15 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\StaffInstitution;
 use App\Models\Teacher;
+use App\Services\AcademicPlanningService;
 use App\Services\AcademicScheduleManagementService;
+use App\Support\Academic\LessonTimeCalculator;
 use App\Support\MasterData\MasterDataSelectOptions;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -57,6 +61,10 @@ class ScheduleIndex extends Component
 
     public array $scheduleForm = [];
 
+    public bool $showScheduleConfigModal = false;
+
+    public array $scheduleConfigForm = [];
+
     public string $bannerMessage = '';
 
     public string $bannerStyle = 'success';
@@ -83,6 +91,7 @@ class ScheduleIndex extends Component
             ? $this->academicYearFilter
             : (string) (AcademicYear::query()->active()->orderByDesc('start_date')->value('id') ?? '');
         $this->resetScheduleForm();
+        $this->resetScheduleConfigForm();
 
         if ($this->openCreateForm && $this->canManage) {
             $this->openCreateScheduleModal();
@@ -93,7 +102,6 @@ class ScheduleIndex extends Component
     public function render(): View
     {
         $query = $this->scheduleQuery();
-        $statsCollection = (clone $query)->get(['id', 'day_of_week', 'classroom_id', 'teacher_id', 'start_time', 'end_time', 'is_active']);
 
         return view('livewire.academic.schedule-index', [
             'canManage' => $this->canManage,
@@ -102,7 +110,7 @@ class ScheduleIndex extends Component
             'classrooms' => $this->classrooms(),
             'teachers' => $this->teachers(),
             'dayOptions' => AcademicWeekday::options(),
-            'stats' => $this->stats($statsCollection),
+            'stats' => $this->scheduleStats($query),
             'scheduleRows' => (clone $query)
                 ->with(['institution', 'academicYear', 'classroom.gradeLevel', 'classroom.major', 'subject', 'teacher'])
                 ->orderBy('day_of_week')
@@ -114,6 +122,11 @@ class ScheduleIndex extends Component
             'subjectOptions' => $this->subjectOptions(),
             'teacherOptions' => $this->teacherOptions(),
             'selectedScheduleClassroom' => $this->selectedScheduleClassroom(),
+            'selectedScheduleInstitution' => $this->selectedScheduleInstitution(),
+            'scheduleContextInstitution' => $this->scheduleContextInstitution(),
+            'slotOptions' => $this->slotOptions(),
+            'jpCountOptions' => $this->jpCountOptions(),
+            'schedulePreviewTimeRange' => $this->schedulePreviewTimeRange(),
             'filteredClassroom' => $this->filteredClassroom(),
             'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);
@@ -161,6 +174,7 @@ class ScheduleIndex extends Component
         $this->scheduleForm['classroom_id'] = '';
         $this->scheduleForm['academic_subject_id'] = '';
         $this->scheduleForm['teacher_id'] = '';
+        $this->syncScheduleTimesFromJpConfig();
     }
 
     public function updatedScheduleFormAcademicYearId(): void
@@ -191,6 +205,87 @@ class ScheduleIndex extends Component
         $this->scheduleForm['academic_year_id'] = (string) $classroom->academic_year_id;
         $this->scheduleForm['academic_subject_id'] = '';
         $this->scheduleForm['teacher_id'] = '';
+        $this->syncScheduleTimesFromJpConfig();
+    }
+
+    public function updatedScheduleFormStartSlotNumber(): void
+    {
+        $this->syncScheduleTimesFromJpConfig();
+    }
+
+    public function updatedScheduleFormJpCount(): void
+    {
+        $this->syncScheduleTimesFromJpConfig();
+    }
+
+    public function openScheduleConfigModal(?string $institutionId = null): void
+    {
+        Gate::authorize(PermissionName::AcademicManage->value);
+
+        $institution = filled($institutionId)
+            ? StaffInstitution::query()->find($institutionId)
+            : $this->scheduleContextInstitution();
+
+        $institution ??= StaffInstitution::query()->active()->orderBy('sort_order')->first();
+
+        if ($institution instanceof StaffInstitution) {
+            $this->fillScheduleConfigFormFromInstitution($institution);
+        }
+
+        $this->showScheduleConfigModal = true;
+        $this->resetErrorBag();
+    }
+
+    public function updatedScheduleConfigFormInstitutionId(): void
+    {
+        $institution = StaffInstitution::query()->find((string) ($this->scheduleConfigForm['institution_id'] ?? ''));
+
+        if ($institution instanceof StaffInstitution) {
+            $this->fillScheduleConfigFormFromInstitution($institution);
+        }
+    }
+
+    public function closeScheduleConfigModal(): void
+    {
+        $this->showScheduleConfigModal = false;
+        $this->resetScheduleConfigForm();
+        $this->resetErrorBag();
+    }
+
+    public function saveScheduleConfig(): void
+    {
+        Gate::authorize(PermissionName::AcademicManage->value);
+
+        $validated = $this->validate([
+            'scheduleConfigForm.institution_id' => ['required', Rule::exists(StaffInstitution::class, 'id')],
+            'scheduleConfigForm.lesson_start_time' => ['required', 'date_format:H:i'],
+            'scheduleConfigForm.jp_duration_minutes' => ['required', 'integer', 'min:1', 'max:180'],
+            'scheduleConfigForm.jp_per_day_max' => ['required', 'integer', 'min:1', 'max:24'],
+            'scheduleConfigForm.breaks' => ['array', 'max:2'],
+            'scheduleConfigForm.breaks.*.start_time' => ['nullable', 'date_format:H:i'],
+            'scheduleConfigForm.breaks.*.end_time' => ['nullable', 'date_format:H:i'],
+        ], [], [
+            'scheduleConfigForm.institution_id' => 'instansi',
+            'scheduleConfigForm.lesson_start_time' => 'jam mulai pelajaran',
+            'scheduleConfigForm.jp_duration_minutes' => 'durasi 1 JP',
+            'scheduleConfigForm.jp_per_day_max' => 'maksimal JP harian',
+            'scheduleConfigForm.breaks.*.start_time' => 'jam mulai istirahat',
+            'scheduleConfigForm.breaks.*.end_time' => 'jam selesai istirahat',
+        ])['scheduleConfigForm'];
+        $breaks = $this->normalizedScheduleBreaks();
+
+        StaffInstitution::query()
+            ->whereKey($validated['institution_id'])
+            ->update([
+                'lesson_start_time' => $validated['lesson_start_time'],
+                'lesson_breaks' => $breaks,
+                'jp_duration_minutes' => (int) $validated['jp_duration_minutes'],
+                'jp_per_day_max' => (int) $validated['jp_per_day_max'],
+            ]);
+
+        $this->syncScheduleTimesFromJpConfig();
+        $this->closeScheduleConfigModal();
+        $this->flashSuccess('Konfigurasi jam pelajaran instansi berhasil diperbarui.');
     }
 
     public function openCreateScheduleModal(): void
@@ -216,6 +311,7 @@ class ScheduleIndex extends Component
             $this->scheduleForm['academic_year_id'] = (string) $classroom->academic_year_id;
         }
 
+        $this->syncScheduleTimesFromJpConfig();
         $this->showFormModal = true;
         $this->resetErrorBag();
     }
@@ -243,6 +339,7 @@ class ScheduleIndex extends Component
         Gate::authorize(PermissionName::AcademicManage->value);
 
         $this->lockScheduleContextDuringEdit();
+        $this->syncScheduleTimesFromJpConfig();
 
         $validated = $this->validate(
             $this->scheduleRules(),
@@ -334,6 +431,20 @@ class ScheduleIndex extends Component
         return $this->editingScheduleId ? 'Menyimpan perubahan jadwal...' : 'Menyimpan jadwal baru...';
     }
 
+    public function breakSummary(?StaffInstitution $institution): string
+    {
+        if (! $institution instanceof StaffInstitution) {
+            return 'Tanpa istirahat';
+        }
+
+        $summary = app(LessonTimeCalculator::class)
+            ->breaks($institution)
+            ->map(fn (array $break): string => $break['start']->format('H:i').' - '.$break['end']->format('H:i'))
+            ->implode(', ');
+
+        return $summary === '' ? 'Tanpa istirahat' : $summary;
+    }
+
     protected function scheduleQuery(): Builder
     {
         $search = $this->normalizedSearch();
@@ -390,25 +501,30 @@ class ScheduleIndex extends Component
     }
 
     /**
-     * @param  Collection<int, AcademicSchedule>  $schedules
      * @return array{total: int, active: int, classrooms: int, teachers: int, days: int, weekly_minutes: int}
      */
-    protected function stats(Collection $schedules): array
+    protected function scheduleStats(Builder $query): array
     {
         return [
-            'total' => $schedules->count(),
-            'active' => $schedules->where('is_active', true)->count(),
-            'classrooms' => $schedules->pluck('classroom_id')->filter()->unique()->count(),
-            'teachers' => $schedules->pluck('teacher_id')->filter()->unique()->count(),
-            'days' => $schedules
-                ->pluck('day_of_week')
-                ->map(fn (mixed $day): int => $day instanceof AcademicWeekday ? $day->value : (int) $day)
-                ->unique()
-                ->count(),
-            'weekly_minutes' => $schedules
-                ->where('is_active', true)
-                ->sum(fn (AcademicSchedule $schedule): int => $schedule->durationMinutes()),
+            'total' => (clone $query)->count(),
+            'active' => (clone $query)->where('is_active', true)->count(),
+            'classrooms' => (clone $query)->whereNotNull('classroom_id')->distinct('classroom_id')->count('classroom_id'),
+            'teachers' => (clone $query)->whereNotNull('teacher_id')->distinct('teacher_id')->count('teacher_id'),
+            'days' => (clone $query)->distinct('day_of_week')->count('day_of_week'),
+            'weekly_minutes' => $this->scheduleWeeklyMinutes((clone $query)->where('is_active', true)),
         ];
+    }
+
+    protected function scheduleWeeklyMinutes(Builder $query): int
+    {
+        $expression = match (DB::connection()->getDriverName()) {
+            'pgsql' => 'COALESCE(SUM(EXTRACT(EPOCH FROM (end_time::time - start_time::time)) / 60), 0)',
+            'mysql', 'mariadb' => 'COALESCE(SUM(TIMESTAMPDIFF(MINUTE, start_time, end_time)), 0)',
+            'sqlite' => "COALESCE(SUM((strftime('%s', end_time) - strftime('%s', start_time)) / 60), 0)",
+            default => '0',
+        };
+
+        return (int) round((float) $query->selectRaw($expression.' as aggregate')->value('aggregate'));
     }
 
     /**
@@ -461,34 +577,7 @@ class ScheduleIndex extends Component
             return collect();
         }
 
-        return AcademicSubject::query()
-            ->with(['gradeLevel', 'major'])
-            ->where('institution_id', $classroom->institution_id)
-            ->where(function (Builder $query) use ($classroom): void {
-                $query->whereNull('grade_level_id');
-
-                if ($classroom->grade_level_id !== null) {
-                    $query->orWhere('grade_level_id', $classroom->grade_level_id);
-                }
-            })
-            ->where(function (Builder $query) use ($classroom): void {
-                $query->whereNull('major_id');
-
-                if ($classroom->major_id !== null) {
-                    $query->orWhere('major_id', $classroom->major_id);
-                }
-            })
-            ->where(function (Builder $query) use ($selectedSubjectId): void {
-                $query->where('is_active', true);
-
-                if ($selectedSubjectId !== '') {
-                    $query->orWhere('id', $selectedSubjectId);
-                }
-            })
-            ->orderByDesc('is_active')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        return app(AcademicPlanningService::class)->subjectOptionsForClassroom($classroom, $selectedSubjectId);
     }
 
     protected function teacherOptions(): Collection
@@ -526,6 +615,21 @@ class ScheduleIndex extends Component
             ->find($classroomId);
     }
 
+    protected function selectedScheduleInstitution(): ?StaffInstitution
+    {
+        $classroom = $this->selectedScheduleClassroom();
+
+        if ($classroom instanceof Classroom) {
+            return $classroom->institution;
+        }
+
+        $institutionId = (string) ($this->scheduleForm['institution_id'] ?? '');
+
+        return $institutionId === ''
+            ? null
+            : StaffInstitution::query()->find($institutionId);
+    }
+
     protected function filteredClassroom(): ?Classroom
     {
         if ($this->classroomFilter === '') {
@@ -535,6 +639,74 @@ class ScheduleIndex extends Component
         return Classroom::query()
             ->with(['institution', 'academicYear', 'gradeLevel', 'major', 'template'])
             ->find($this->classroomFilter);
+    }
+
+    protected function scheduleContextInstitution(): ?StaffInstitution
+    {
+        $classroom = $this->filteredClassroom();
+
+        if ($classroom instanceof Classroom) {
+            return $classroom->institution;
+        }
+
+        if ($this->institutionFilter === '') {
+            return null;
+        }
+
+        return StaffInstitution::query()->find($this->institutionFilter);
+    }
+
+    protected function slotOptions(): Collection
+    {
+        $institution = $this->selectedScheduleInstitution();
+
+        if (! $institution instanceof StaffInstitution) {
+            return collect();
+        }
+
+        $calculator = app(LessonTimeCalculator::class);
+
+        return collect(range(1, $this->maxJpPerDay($institution)))
+            ->map(function (int $slotNumber) use ($calculator, $institution): array {
+                $slot = $calculator->formattedRange($institution, $slotNumber, 1);
+
+                return [
+                    'value' => $slotNumber,
+                    'label' => 'JP '.$slotNumber.' · '.$slot['start_time'].' - '.$slot['end_time'],
+                ];
+            });
+    }
+
+    protected function jpCountOptions(): Collection
+    {
+        $institution = $this->selectedScheduleInstitution();
+
+        if (! $institution instanceof StaffInstitution) {
+            return collect();
+        }
+
+        $startSlot = max(1, (int) ($this->scheduleForm['start_slot_number'] ?? 1));
+        $maxCount = max(1, $this->maxJpPerDay($institution) - $startSlot + 1);
+        $duration = app(LessonTimeCalculator::class)->jpDuration($institution);
+
+        return collect(range(1, $maxCount))
+            ->map(fn (int $jpCount): array => [
+                'value' => $jpCount,
+                'label' => $jpCount.' JP · '.number_format($jpCount * $duration, 0, ',', '.').' menit',
+            ]);
+    }
+
+    protected function schedulePreviewTimeRange(): string
+    {
+        $institution = $this->selectedScheduleInstitution();
+
+        if (! $institution instanceof StaffInstitution) {
+            return '';
+        }
+
+        $times = $this->computedScheduleTimes($institution);
+
+        return $times['start_time'].' - '.$times['end_time'];
     }
 
     /**
@@ -561,6 +733,8 @@ class ScheduleIndex extends Component
                     ->where(fn ($query) => $query->where('institution_id', $this->scheduleForm['institution_id'] ?? null)),
             ],
             'scheduleForm.day_of_week' => ['required', Rule::in(array_map('strval', array_keys(AcademicWeekday::options())))],
+            'scheduleForm.start_slot_number' => ['required', 'integer', 'min:1', 'max:24'],
+            'scheduleForm.jp_count' => ['required', 'integer', 'min:1', 'max:24'],
             'scheduleForm.start_time' => ['required', 'date_format:H:i'],
             'scheduleForm.end_time' => ['required', 'date_format:H:i', 'after:scheduleForm.start_time'],
             'scheduleForm.room' => ['nullable', 'string', 'max:255'],
@@ -592,6 +766,8 @@ class ScheduleIndex extends Component
             'scheduleForm.academic_subject_id' => 'mata pelajaran',
             'scheduleForm.teacher_id' => 'guru pengajar',
             'scheduleForm.day_of_week' => 'hari',
+            'scheduleForm.start_slot_number' => 'mulai JP ke',
+            'scheduleForm.jp_count' => 'jumlah JP',
             'scheduleForm.start_time' => 'jam mulai',
             'scheduleForm.end_time' => 'jam selesai',
             'scheduleForm.room' => 'ruang',
@@ -610,6 +786,8 @@ class ScheduleIndex extends Component
 
     protected function fillScheduleFormFromRecord(AcademicSchedule $schedule): void
     {
+        $slotMeta = $this->slotMetaFromSchedule($schedule);
+
         $this->scheduleForm = [
             'institution_id' => (string) $schedule->institution_id,
             'academic_year_id' => (string) $schedule->academic_year_id,
@@ -617,6 +795,8 @@ class ScheduleIndex extends Component
             'academic_subject_id' => (string) $schedule->academic_subject_id,
             'teacher_id' => (string) ($schedule->teacher_id ?? ''),
             'day_of_week' => (string) $schedule->day_of_week->value,
+            'start_slot_number' => $slotMeta['start_slot_number'],
+            'jp_count' => $slotMeta['jp_count'],
             'start_time' => substr((string) $schedule->start_time, 0, 5),
             'end_time' => substr((string) $schedule->end_time, 0, 5),
             'room' => (string) ($schedule->room ?? ''),
@@ -639,6 +819,8 @@ class ScheduleIndex extends Component
             'academic_subject_id' => '',
             'teacher_id' => '',
             'day_of_week' => (string) AcademicWeekday::Monday->value,
+            'start_slot_number' => 1,
+            'jp_count' => 1,
             'start_time' => '',
             'end_time' => '',
             'room' => '',
@@ -649,6 +831,179 @@ class ScheduleIndex extends Component
 
         $this->modalScheduleLabel = null;
         $this->modalScheduleMeta = '';
+    }
+
+    protected function resetScheduleConfigForm(): void
+    {
+        $this->scheduleConfigForm = [
+            'institution_id' => '',
+            'lesson_start_time' => '07:00',
+            'breaks' => $this->emptyBreakRows(),
+            'jp_duration_minutes' => 45,
+            'jp_per_day_max' => 10,
+        ];
+    }
+
+    protected function fillScheduleConfigFormFromInstitution(StaffInstitution $institution): void
+    {
+        $breaks = collect($institution->lesson_breaks ?? [])
+            ->take(2)
+            ->map(fn (array $break): array => [
+                'start_time' => substr((string) ($break['start_time'] ?? ''), 0, 5),
+                'end_time' => substr((string) ($break['end_time'] ?? ''), 0, 5),
+            ]);
+
+        $this->scheduleConfigForm = [
+            'institution_id' => (string) $institution->id,
+            'lesson_start_time' => substr((string) ($institution->lesson_start_time ?? '07:00'), 0, 5),
+            'breaks' => $breaks->pad(2, ['start_time' => '', 'end_time' => ''])->values()->all(),
+            'jp_duration_minutes' => (int) ($institution->jp_duration_minutes ?? 45),
+            'jp_per_day_max' => (int) ($institution->jp_per_day_max ?? 10),
+        ];
+    }
+
+    /**
+     * @return array<int, array{start_time: string, end_time: string}>
+     */
+    protected function normalizedScheduleBreaks(): array
+    {
+        $rows = collect($this->scheduleConfigForm['breaks'] ?? [])
+            ->take(2)
+            ->values();
+        $breaks = [];
+
+        foreach ($rows as $index => $row) {
+            $start = (string) ($row['start_time'] ?? '');
+            $end = (string) ($row['end_time'] ?? '');
+
+            if ($start === '' && $end === '') {
+                continue;
+            }
+
+            if ($start === '' || $end === '') {
+                throw ValidationException::withMessages([
+                    "scheduleConfigForm.breaks.{$index}.start_time" => 'Jam mulai dan jam selesai istirahat harus diisi lengkap.',
+                ]);
+            }
+
+            $startTime = $this->timeValue($start);
+            $endTime = $this->timeValue($end);
+
+            if ($endTime->lessThanOrEqualTo($startTime)) {
+                throw ValidationException::withMessages([
+                    "scheduleConfigForm.breaks.{$index}.end_time" => 'Jam selesai istirahat harus lebih besar dari jam mulai.',
+                ]);
+            }
+
+            $breaks[] = [
+                'start_time' => $startTime->format('H:i'),
+                'end_time' => $endTime->format('H:i'),
+            ];
+        }
+
+        $sorted = collect($breaks)->sortBy('start_time')->values();
+        $previousEnd = null;
+
+        foreach ($sorted as $index => $break) {
+            if ($previousEnd !== null && $break['start_time'] < $previousEnd) {
+                throw ValidationException::withMessages([
+                    "scheduleConfigForm.breaks.{$index}.start_time" => 'Jam istirahat tidak boleh saling tumpang tindih.',
+                ]);
+            }
+
+            $previousEnd = $break['end_time'];
+        }
+
+        return $sorted->all();
+    }
+
+    /**
+     * @return array<int, array{start_time: string, end_time: string}>
+     */
+    protected function emptyBreakRows(): array
+    {
+        return [
+            ['start_time' => '', 'end_time' => ''],
+            ['start_time' => '', 'end_time' => ''],
+        ];
+    }
+
+    protected function syncScheduleTimesFromJpConfig(): void
+    {
+        $institution = $this->selectedScheduleInstitution();
+
+        if (! $institution instanceof StaffInstitution) {
+            $this->scheduleForm['start_time'] = '';
+            $this->scheduleForm['end_time'] = '';
+
+            return;
+        }
+
+        $maxJp = $this->maxJpPerDay($institution);
+        $this->scheduleForm['start_slot_number'] = min(
+            max(1, (int) ($this->scheduleForm['start_slot_number'] ?? 1)),
+            $maxJp,
+        );
+        $this->scheduleForm['jp_count'] = min(
+            max(1, (int) ($this->scheduleForm['jp_count'] ?? 1)),
+            $maxJp - (int) $this->scheduleForm['start_slot_number'] + 1,
+        );
+
+        $times = $this->computedScheduleTimes($institution);
+        $this->scheduleForm['start_time'] = $times['start_time'];
+        $this->scheduleForm['end_time'] = $times['end_time'];
+    }
+
+    /**
+     * @return array{start_time: string, end_time: string}
+     */
+    protected function computedScheduleTimes(StaffInstitution $institution): array
+    {
+        return app(LessonTimeCalculator::class)->formattedRange(
+            $institution,
+            max(1, (int) ($this->scheduleForm['start_slot_number'] ?? 1)),
+            max(1, (int) ($this->scheduleForm['jp_count'] ?? 1)),
+        );
+    }
+
+    /**
+     * @return array{start_slot_number: int, jp_count: int}
+     */
+    protected function slotMetaFromSchedule(AcademicSchedule $schedule): array
+    {
+        if ($schedule->start_slot_number !== null && $schedule->jp_count !== null) {
+            return [
+                'start_slot_number' => max(1, (int) $schedule->start_slot_number),
+                'jp_count' => max(1, (int) $schedule->jp_count),
+            ];
+        }
+
+        $institution = $schedule->institution;
+        $duration = $institution instanceof StaffInstitution ? $this->jpDuration($institution) : 45;
+        $lessonStart = $institution instanceof StaffInstitution ? app(LessonTimeCalculator::class)->lessonStartTime($institution) : CarbonImmutable::createFromTime(7);
+        $scheduleStart = $this->timeValue((string) $schedule->start_time);
+        $offset = max(0, $lessonStart->diffInMinutes($scheduleStart, false));
+        $scheduleDuration = max(1, $schedule->durationMinutes());
+
+        return [
+            'start_slot_number' => ((int) floor($offset / $duration)) + 1,
+            'jp_count' => max(1, (int) ceil($scheduleDuration / $duration)),
+        ];
+    }
+
+    protected function timeValue(string $time): CarbonImmutable
+    {
+        return app(LessonTimeCalculator::class)->timeValue($time) ?: CarbonImmutable::createFromTime(7);
+    }
+
+    protected function jpDuration(StaffInstitution $institution): int
+    {
+        return app(LessonTimeCalculator::class)->jpDuration($institution);
+    }
+
+    protected function maxJpPerDay(StaffInstitution $institution): int
+    {
+        return app(LessonTimeCalculator::class)->maxJpPerDay($institution);
     }
 
     protected function tableLoadingTargets(): string

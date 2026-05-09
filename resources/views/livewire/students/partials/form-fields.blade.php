@@ -2,7 +2,17 @@
     <div class="flex flex-col items-center gap-4 text-center">
         @php
             $mediaDisk = config('cendekia.storage.media_disk', 'public');
-            $photoUrl = $photo?->temporaryUrl() ?: ($existingPhotoPath ? \Illuminate\Support\Facades\Storage::disk($mediaDisk)->url($existingPhotoPath) : null);
+            $photoPreviewUrl = null;
+
+            if ($photo) {
+                try {
+                    $photoPreviewUrl = $photo->temporaryUrl();
+                } catch (\Livewire\Features\SupportFileUploads\FileNotPreviewableException) {
+                    $photoPreviewUrl = null;
+                }
+            }
+
+            $photoUrl = $photoPreviewUrl ?: ($existingPhotoPath ? \Illuminate\Support\Facades\Storage::disk($mediaDisk)->url($existingPhotoPath) : null);
         @endphp
 
         <div class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-[2rem] border border-slate-200 bg-white text-slate-300 shadow-sm">
@@ -214,6 +224,19 @@
                 <label for="student-card-uid" class="mb-2 block text-sm font-medium text-slate-700">UID Kartu</label>
                 <input id="student-card-uid" type="text" wire:model="cardUid" placeholder="UID kartu" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
                 @error('cardUid') <p class="mt-2 text-sm text-rose-600">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label for="student-card-pin" class="mb-2 block text-sm font-medium text-slate-700">PIN Mobile</label>
+                <input id="student-card-pin" type="password" inputmode="numeric" wire:model="cardPin" placeholder="Isi untuk membuat/reset PIN" autocomplete="new-password" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                <p class="mt-2 text-xs text-slate-500">Kosongkan jika tidak ingin mengubah PIN. PIN dipakai login aplikasi mobile siswa.</p>
+                @error('cardPin') <p class="mt-2 text-sm text-rose-600">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label for="student-card-pin-confirmation" class="mb-2 block text-sm font-medium text-slate-700">Konfirmasi PIN Mobile</label>
+                <input id="student-card-pin-confirmation" type="password" inputmode="numeric" wire:model="cardPinConfirmation" placeholder="Ulangi PIN mobile" autocomplete="new-password" class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                @error('cardPinConfirmation') <p class="mt-2 text-sm text-rose-600">{{ $message }}</p> @enderror
             </div>
 
             <div class="md:col-span-2">

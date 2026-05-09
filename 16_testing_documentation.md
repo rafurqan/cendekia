@@ -1,7 +1,7 @@
 # 16 — Testing Documentation
 
 > **Focus:** Baseline testing untuk phase 1 core foundation
-> **Last Updated:** 2026-04-27
+> **Last Updated:** 2026-05-04
 
 ---
 
@@ -371,7 +371,10 @@ Setelah PostgreSQL dan Redis final, lakukan tes ulang untuk:
 - perubahan metode pembayaran invoice sebelum ada pembayaran dan penolakan perubahan setelah pembayaran tercatat
 - halaman cek status publik berdasarkan nomor pendaftaran
 - timeline publik yang mengikuti tahapan aktif dari `Beranda`
-- tahapan PPDB seperti ujian/wawancara diambil dari alur `Beranda`, bukan dari daftar status terpisah
+- status awal dan opsi update workflow admin mengikuti `Status Kustom` aktif dari `Pengaturan Web`, dengan fallback ke tahapan aktif dari `Beranda`
+- status kustom nonaktif tidak muncul sebagai opsi update workflow admin
+- permission `ppdb.status.update` mengizinkan perubahan status pendaftar seperti `Diterima`, `Ditolak`, atau status kustom aktif tanpa otomatis memberi akses validasi pembayaran
+- permission `ppdb.payments.validate` mengizinkan validasi/catat pembayaran dan void pembayaran tanpa otomatis memberi akses perubahan status
 - cek status publik tidak mengekspos token invoice
 - halaman admin `Data Pendaftar`, filter status, detail snapshot hasil submit, update status, catatan internal, reviewer, catat pembayaran ledger, void pembayaran, dan konversi jadi siswa
 - halaman admin `Pembayaran PPDB`, filter status bayar, form catat pembayaran, histori pembayaran, void dengan alasan, dan sinkronisasi jurnal Finance
@@ -646,6 +649,53 @@ Validated coverage:
 - link `javascript:`, atribut event seperti `onclick`, dan tag `script` tidak ikut tersimpan atau tampil di website publik
 - halaman publik PPDB merender konten rich text yang sudah disanitasi dengan style `.ppdb-rich-content`
 
+## PPDB Custom Workflow Status Validation - 2026-05-04
+
+Targeted commands:
+
+```bash
+rtk test php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test
+```
+
+Latest result:
+
+- PPDB registration + web settings: `31 passed`, `365 assertions`
+- `./vendor/bin/pint --test`: lulus
+- full suite `php artisan test`: `230 passed`, `1568 assertions`
+
+Validated coverage:
+
+- `Status Kustom` aktif dari `Pengaturan Web` menjadi sumber status awal pendaftaran publik
+- admin `Data Pendaftar` bisa memindahkan pendaftar ke status kustom aktif
+- status kustom nonaktif tidak muncul sebagai opsi workflow admin
+- bila status kustom belum dikonfigurasi, workflow tetap bisa memakai tahapan aktif dari `Beranda`
+
+## PPDB Granular Status and Payment Access Validation - 2026-05-04
+
+Targeted commands:
+
+```bash
+rtk test php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk test php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test
+```
+
+Latest result:
+
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `25 passed`, `273 assertions`
+- PPDB registration + web settings: `33 passed`, `382 assertions`
+- `./vendor/bin/pint --test`: lulus
+- full suite `php artisan test`: `232 passed`, `1589 assertions`
+
+Validated coverage:
+
+- operator dengan `ppdb.status.update` dapat mengubah status pendaftar ke `Diterima` tanpa melihat form validasi pembayaran
+- operator dengan `ppdb.payments.validate` dapat mencatat pembayaran PPDB tanpa melihat form perubahan status
+- permission lama `ppdb.update` tetap dipakai sebagai akses penuh untuk status, pembayaran, void, dan konversi siswa
+
 ## Academic Foundation, Schedule & Attendance Recap Validation - 2026-04-26
 
 Targeted commands:
@@ -877,6 +927,227 @@ Validated coverage:
 - data current siswa dan histori `student_classroom_assignments` tersinkron saat penempatan
 - admin dapat mengeluarkan siswa dari kelas aktif dan histori penempatan tetap ditutup
 
+## Academic Curriculum to Student Schedule Validation - 2026-04-28
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Academic/AcademicModuleTest.php
+rtk test php artisan test tests/Feature/Students/StudentManagementTest.php
+rtk test php artisan test
+rtk proxy php artisan route:list --name=students.schedule
+rtk proxy php artisan route:list --name=academic.subjects
+rtk proxy php artisan migrate:fresh --seed
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Academic/AcademicModuleTest.php`: `12 passed`, `121 assertions`
+- `tests/Feature/Students/StudentManagementTest.php`: `7 passed`, `28 assertions`
+- full suite `php artisan test`: `196 passed`, `1283 assertions`
+- `php artisan route:list --name=students.schedule`: route `students.schedule.portal` dan `students.schedule.show` terdaftar
+- `php artisan route:list --name=academic.subjects`: route `academic.subjects.index` terdaftar
+- `php artisan migrate:fresh --seed`: lulus di PostgreSQL development database
+
+Validated coverage:
+
+- migrasi akademik baru membuat struktur kurikulum, term, periode akademik, subject offering, ruang, slot waktu, teaching assignment, guru pengajar, wali kelas, dan schedule entry
+- seeder akademik membuat ulang data kurikulum/periode/penawaran mapel/assignment guru/jadwal sehingga environment fresh seed langsung memiliki contoh flow PRD
+- halaman `Akademik > Mata Pelajaran` dapat dibuka dan menampilkan tab penawaran mapel
+- jadwal siswa membaca flow baru dari penempatan kelas aktif siswa ke `schedule_entries`, mapel, dan guru pengajar
+- route jadwal siswa portal dan admin terdaftar tanpa bergantung pada komponen Blade yang tidak tersedia
+
+## Academic PRD v2 Completion Validation - 2026-04-28
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Academic/AcademicPrdFlowTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Academic/AcademicScheduleManagementTest.php tests/Feature/Academic/ClassroomStudentAssignmentTest.php tests/Feature/Students/StudentManagementTest.php
+rtk test php artisan test
+rtk proxy php artisan migrate:fresh --seed
+rtk proxy php artisan route:list --path=academic
+rtk proxy php artisan route:list --path=api/v1/students
+rtk proxy php artisan route:list --path=api/v1/teachers
+rtk proxy php artisan route:list --path=api/v1/classes
+rtk proxy php artisan route:list --path=api/v1/class-promotions
+```
+
+Latest result:
+
+- `./vendor/bin/pint`: selesai dan merapikan file PHP yang berubah
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Academic/AcademicPrdFlowTest.php`: `4 passed`, `20 assertions`
+- targeted academic/student suite: `27 passed`, `194 assertions`
+- full suite `php artisan test`: `200 passed`, `1303 assertions`
+- `php artisan migrate:fresh --seed`: lulus di PostgreSQL development database
+- route list akademik dan API jadwal/promosi terdaftar
+
+Validated coverage:
+
+- constraint database PRD untuk tahun ajaran, periode aktif, penawaran mapel, wali kelas, penempatan siswa, guru lead, kelas/ruang/slot jadwal, dan bentrok guru lead
+- penggantian wali kelas dan guru pengampu berjalan append-only agar histori tetap tersimpan
+- jadwal legacy `academic_schedules` tersinkron ke `schedule_entries`
+- API jadwal siswa, guru, kelas, dan API promosi kelas tersedia melalui route protected
+- halaman Tahun Ajaran, Penugasan Guru, Detail Kelas, Promosi Kelas, Jadwal Siswa, dan Jadwal Guru dapat dibuka oleh admin sesuai izin
+- promosi kelas dapat dipreview sebelum commit dan commit dibuat idempotent terhadap enrollment sebelumnya
+- seeder fresh membuat data akademik yang cukup untuk mengecek flow kurikulum sampai siswa melihat jadwal
+
+## Academic Year Global Record Correction - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Academic/AcademicPrdFlowTest.php tests/Feature/Settings/MasterDataManagementTest.php
+rtk proxy php artisan migrate
+rtk proxy php artisan migrate:fresh --seed
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- academic year and master-data targeted suite: `20 passed`, `98 assertions`
+- `php artisan migrate`: migration `2026_04_29_090000_allow_multiple_active_academic_years` dan `2026_04_29_100000_merge_duplicate_academic_year_records` lulus
+- `php artisan migrate:fresh --seed`: lulus di PostgreSQL development database
+- full suite `php artisan test`: `202 passed`, `1326 assertions`
+
+Validated coverage:
+
+- tahun ajaran hanya satu record global per nama, misalnya `2026/2027` tidak boleh diduplikasi per instansi
+- tahun ajaran aktif boleh lebih dari satu untuk kebutuhan tahun berjalan dan persiapan tahun depan
+- halaman `Akademik > Tahun Ajaran` menampilkan semua record secara default, bukan langsung terkunci ke satu instansi
+- filter instansi tetap tersedia untuk melihat periode operasional pada konteks instansi tertentu
+- status tahun ajaran di master data sistem tidak lagi menonaktifkan tahun ajaran aktif lain
+- periode dasar tahun ajaran hanya `Ganjil` dan `Genap`
+- periode akademik aktif tetap tunggal per instansi agar periode operasional saat ini tetap jelas
+
+## Lesson Time Configuration Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Academic/AcademicScheduleManagementTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicPrdFlowTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicModuleTest.php
+rtk proxy php artisan migrate:fresh --seed
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- schedule targeted suite: `5 passed`, `34 assertions`
+- PRD flow suite: `6 passed`, `44 assertions`
+- academic module suite: `12 passed`, `122 assertions`
+- `php artisan migrate:fresh --seed`: lulus di PostgreSQL development database
+- full suite `php artisan test`: `202 passed`, `1331 assertions`
+
+Validated coverage:
+
+- konfigurasi jam pelajaran per instansi menyimpan jam mulai pelajaran, durasi 1 JP, maksimal JP harian, dan dua rentang jam istirahat
+- form jadwal memakai `Mulai JP Ke` dan `Jumlah JP Pertemuan` untuk menghitung jam mulai dan selesai
+- contoh 08:00, durasi 30 menit, dan 2 JP menghasilkan jadwal 08:00-09:00
+- contoh 08:00, durasi 30 menit, 3 JP, dan istirahat 09:00-09:15 menghasilkan jadwal 08:00-09:45
+- perhitungan jam jadwal melewati rentang istirahat tanpa menghitung istirahat sebagai menit belajar
+- jadwal menyimpan `start_slot_number` dan `jp_count`, sehingga mapel yang sama bisa 2 JP di satu hari dan 3 JP di hari lain
+- seeder fresh membuat jadwal contoh berbasis slot JP eksplisit
+
+## Database Error Handling Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Foundation/DatabaseErrorHandlingTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- database error handling targeted suite: `2 passed`, `13 assertions`
+- full suite `php artisan test`: `204 passed`, `1344 assertions`
+
+Validated coverage:
+
+- error database pada request web dirender sebagai halaman sistem dengan status `503`
+- error database pada request API/JSON mengembalikan pesan JSON generik dengan status `503`
+- respons pengguna tidak menampilkan `SQLSTATE`, query SQL, nilai binding, credential, atau detail teknis lain
+- handler mencakup `QueryException`, `PDOException`, dan `LostConnectionException`
+
+## Request Response Hardening Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Api/AuthApiTest.php tests/Feature/Api/AcademicScheduleAccessTest.php tests/Feature/Academic/AcademicPrdFlowTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicModuleTest.php tests/Feature/Academic/ClassroomManagementTest.php tests/Feature/Academic/ClassroomStudentAssignmentTest.php tests/Feature/Settings/FoundationProfileSettingsTest.php tests/Feature/Settings/InstitutionProfileSettingsTest.php tests/Feature/Ppdb/PpdbWebSettingsTest.php tests/Feature/Foundation/DatabaseErrorHandlingTest.php
+rtk test php artisan test tests/Feature/Security/InstitutionScopeAccessTest.php
+rtk test php artisan test tests/Feature/Students/StudentManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Staff/StaffManagementTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- API auth, API schedule access, dan PRD flow targeted suite setelah FormRequest/API error hardening: `17 passed`, `97 assertions`
+- academic/settings/PPDB/error related suite: `33 passed`, `310 assertions`
+- institution scope targeted suite: `2 passed`, `18 assertions`
+- students/teachers/staff/PPDB targeted suite: `41 passed`, `412 assertions`
+- full suite `php artisan test`: `211 passed`, `1382 assertions`
+
+Validated coverage:
+
+- API auth memakai envelope `data` untuk payload sukses dan `message` untuk response status
+- validation error API memakai envelope `message` + `errors` dengan pesan aman `Validasi gagal.`
+- API not found untuk route/model binding mengembalikan pesan aman `Data atau endpoint tidak ditemukan.`
+- API jadwal siswa bisa dibuka oleh siswa pemilik data sendiri tanpa permission admin
+- staf hanya bisa membuka jadwal siswa pada instansi profilnya sendiri
+- akses jadwal siswa lintas instansi ditolak pada API dan web route
+- endpoint API akademik memakai FormRequest untuk validasi query/body dan authorization route model
+- decision promosi kelas yang tidak dikenal ditolak dengan validation error
+- user role staf hanya melihat record siswa, guru, staf, dan PPDB pada instansi profilnya sendiri
+- filter instansi yang dimanipulasi oleh user non-platform tetap dipaksa ke instansi profil user
+- route edit siswa, guru, dan staf menolak record lintas instansi walaupun user diberi permission update
+- route API jadwal siswa tidak lagi bergantung pada permission global `students.view` untuk akses self-service siswa
+- halaman public profile/PPDB preview memakai default read-only, bukan membuat record pengaturan saat GET/render
+- halaman detail kelas dan penempatan siswa tetap lolos untuk admin setelah scope record diterapkan
+
+## Query Performance Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk test php artisan test tests/Feature/Students/StudentManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Staff/StaffManagementTest.php tests/Feature/Security/InstitutionScopeAccessTest.php
+rtk test php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk test php artisan test tests/Feature/Academic/AcademicScheduleManagementTest.php tests/Feature/Academic/AcademicPrdFlowTest.php tests/Feature/Academic/AcademicModuleTest.php
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test
+```
+
+Latest result:
+
+- students/teachers/staff/security scope targeted suite: `24 passed`, `97 assertions`
+- PPDB targeted suite: `19 passed`, `224 assertions`
+- academic schedule/PRD/module targeted suite: `24 passed`, `201 assertions`
+- `./vendor/bin/pint --test`: lulus
+- full suite `php artisan test`: `211 passed`, `1382 assertions`
+
+Validated coverage:
+
+- list repository tidak lagi eager-load relasi detail yang tidak dipakai tabel utama
+- statistik jadwal dan mata pelajaran memakai aggregate SQL, bukan `get()` semua row untuk dihitung di memory
+- migration index performa berhasil masuk dalam siklus test database
+- filter instansi dan route edit lintas instansi tetap aman setelah optimasi query
+
 ## Security Headers Validation - 2026-04-26
 
 Targeted command:
@@ -893,3 +1164,143 @@ Validated coverage:
 
 - response web memiliki `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan `Permissions-Policy`
 - `Strict-Transport-Security` hanya muncul untuk request HTTPS
+
+## Production Security Hardening Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Settings/MasterDataManagementTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php tests/Feature/Students/StudentManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Staff/StaffManagementTest.php tests/Feature/Security/SecurityHeadersTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- master data/PPDB/students/teachers/staff/security headers targeted suite: `62 passed`, `394 assertions`
+- full suite `php artisan test`: `216 passed`, `1406 assertions`
+
+Validated coverage:
+
+- status publik PPDB membutuhkan kode akses selain nomor pendaftaran
+- access key salah tidak menampilkan nama pendaftar, invoice, timeline, atau token akses
+- token invoice PPDB tidak dirender ulang pada halaman status publik
+- upload foto siswa, guru, dan staf menolak file `.jpg` dengan MIME `application/x-php`
+- preview Livewire untuk upload yang tidak bisa dipratinjau tidak membuat halaman crash
+- raw SQL untuk referensi JSON PPDB di master data dikunci dengan allowlist kolom internal
+- CSP dikirim ketika `cendekia.security.content_security_policy` dikonfigurasi
+
+## Mobile Card Login and PPDB File Security Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk proxy php artisan route:list --name=ppdb.applicants.files.show
+rtk test php artisan test tests/Feature/Api/AuthApiTest.php tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- route `ppdb.applicants.files.show`: terdaftar sebagai `GET|HEAD ppdb/data-pendaftar/{registration}/files/{field}`
+- API auth dan PPDB targeted suite: `34 passed`, `309 assertions`
+- full suite `php artisan test`: `223 passed`, `1451 assertions`
+
+Validated coverage:
+
+- siswa dapat login mobile melalui nomor kartu dan PIN
+- guru dapat login mobile melalui nomor kartu dan PIN
+- role mismatch, PIN salah, profile tidak aktif, atau user tidak aktif ditolak dengan response aman
+- throttle login kartu memakai kombinasi `card_number` dan IP, sehingga satu nomor kartu yang diserang tidak memblokir nomor kartu lain pada IP yang sama
+- perubahan PIN kartu mencabut access token dan refresh token lama, menolak PIN lama, dan menerima PIN baru
+- upload dokumen PPDB baru tersimpan pada disk `CENDEKIA_PPDB_UPLOAD_DISK` default `minio`
+- detail admin PPDB menampilkan link file melalui route protected, bukan URL `/storage/...` langsung
+- route file PPDB membutuhkan login, permission PPDB, dan scope record instansi sebelum file dikirim
+
+## MinIO Document Storage Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/Ppdb/PpdbRegistrationTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- `tests/Feature/Ppdb/PpdbRegistrationTest.php`: `22 passed`, `246 assertions`
+- full suite `php artisan test`: `224 passed`, `1455 assertions`
+
+Validated coverage:
+
+- `CENDEKIA_DOCUMENT_DISK` default mengarah ke `minio`
+- `CENDEKIA_PPDB_UPLOAD_DISK` default mengarah ke `minio`
+- upload dokumen PPDB menyimpan metadata visibility `private`
+- dokumen PPDB tersimpan pada struktur `documents/ppdb/{kode-instansi}/{tahun-ajaran}/{nomor-pendaftaran}/{field}`
+- file PPDB tetap diakses melalui route admin terproteksi, bukan URL storage publik
+
+## Audit Log Export and Retention Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk proxy php artisan route:list --name=audit-logs
+rtk proxy php artisan list audit-logs
+rtk proxy php artisan migrate --force
+rtk test php artisan test tests/Feature/AuditLogs/AuditLogManagementTest.php tests/Feature/Auth/AuthenticationTest.php tests/Feature/Auth/PasswordResetTest.php
+rtk test php artisan test tests/Feature/Api/AuthApiTest.php
+rtk test php artisan test
+rtk proxy php artisan audit-logs:archive-prune --dry-run
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- route `audit-logs.index` dan `audit-logs.export`: terdaftar
+- command `audit-logs:archive-prune`: terdaftar
+- migration audit metadata dan archive table: lulus di PostgreSQL development database
+- audit/auth/password targeted suite: `13 passed`, `68 assertions`
+- API auth targeted suite: `13 passed`, `67 assertions`
+- full suite `php artisan test`: `226 passed`, `1470 assertions`
+- retention dry-run: `0 audit log akan diarsipkan dengan retention 365 hari.`
+
+Validated coverage:
+
+- admin dengan permission `audit-logs.view` dapat membuka halaman audit log
+- admin dapat download CSV audit log sesuai filter kategori aktif
+- command retention mengarsipkan audit log lama ke disk `minio`, mencatat metadata ke `audit_log_archives`, lalu menghapus record lama dari DB
+- audit log baru yang belum melewati retention tetap berada di DB
+- arsip CSV berisi event lama yang dipindahkan
+- route export dan command retention tetap terlindungi oleh permission/console access, bukan endpoint publik
+
+## Excel Bulk Import/Export Validation - 2026-04-29
+
+Targeted commands:
+
+```bash
+rtk proxy ./vendor/bin/pint --test
+rtk test php artisan test tests/Feature/BulkExcel/BulkExcelImportExportTest.php
+rtk test php artisan test tests/Feature/Students/StudentManagementTest.php tests/Feature/Teachers/TeacherManagementTest.php tests/Feature/Academic/ClassroomManagementTest.php tests/Feature/BulkExcel/BulkExcelImportExportTest.php
+rtk test php artisan test
+```
+
+Latest result:
+
+- `./vendor/bin/pint --test`: lulus
+- Excel import/export suite: `3 passed`, `88 assertions`
+- targeted siswa/guru/kelas/Excel suite: `22 passed`, `172 assertions`
+- full suite `php artisan test`: `229 passed`, `1558 assertions`
+
+Validated coverage:
+
+- siswa dapat download template `.xlsx`, export `.xlsx`, dan import Excel dengan relasi instansi, tahun ajaran, kelas, kartu, serta PIN
+- guru dapat download template `.xlsx`, export `.xlsx`, dan import Excel dengan relasi instansi, jenis guru, kartu, serta PIN
+- kelas dapat download/export/import Excel untuk master kelas dan kelas tahun ajaran
+- template import Excel memiliki sheet `Referensi` dan data validation dropdown pada kolom master data seperti instansi, tingkat, jurusan, tahun ajaran, kelas, jenis guru, gender, dan status
+- import memakai kode operasional yang stabil dan tetap melewati permission serta scope instansi backend

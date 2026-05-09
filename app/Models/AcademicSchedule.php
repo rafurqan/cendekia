@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'academic_subject_id',
     'teacher_id',
     'day_of_week',
+    'start_slot_number',
+    'jp_count',
     'start_time',
     'end_time',
     'room',
@@ -37,6 +39,8 @@ class AcademicSchedule extends Model
     {
         return [
             'day_of_week' => AcademicWeekday::class,
+            'start_slot_number' => 'integer',
+            'jp_count' => 'integer',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -88,6 +92,14 @@ class AcademicSchedule extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(AcademicAttendance::class);
+    }
+
+    /**
+     * @return HasMany<ScheduleEntry, $this>
+     */
+    public function scheduleEntries(): HasMany
+    {
+        return $this->hasMany(ScheduleEntry::class, 'legacy_academic_schedule_id');
     }
 
     public function timeRange(): string

@@ -2,7 +2,7 @@
 
 > **Phase:** Core foundation setup
 > **Status:** In progress
-> **Last Updated:** 2026-04-27
+> **Last Updated:** 2026-05-04
 
 ---
 
@@ -649,6 +649,7 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - pendaftar dapat mengganti metode pembayaran dari halaman invoice selama belum ada pembayaran tercatat dan status belum `Lunas`/`Gratis`
 - perubahan metode pembayaran publik tercatat di audit log `ppdb.registrations.payment-method.updated`
 - form pembayaran admin sekarang memakai `preferred_payment_method` pendaftar sebagai default saat panitia mencatat pembayaran manual
+- validasi pembayaran PPDB dapat diberikan granular melalui permission `ppdb.payments.validate`; permission ini mengizinkan catat pembayaran dan void pembayaran tanpa otomatis memberi akses perubahan status pendaftar
 
 ### 36. PPDB Public Registration Status Tracking
 - halaman publik `Cek Status Pendaftaran` sekarang tersedia pada `/ppdb-site/{institution:code}/status`
@@ -656,8 +657,11 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - tracking publik mengambil tahapan dari `Pengaturan Web > Beranda > Alur Pendaftaran`
 - urutan dan aktif/nonaktif tahapan mengikuti konfigurasi Beranda yang sama dengan website PPDB publik
 - tahap `Pembayaran` menampilkan nomor invoice, status pembayaran, metode pembayaran, total tagihan, sudah dibayar, dan sisa tagihan
-- admin `Data Pendaftar` sekarang dapat memindahkan pendaftar ke tahapan aktif dari Beranda, misalnya `Ujian Tulis`, `Wawancara`, atau tahap lain yang disusun panitia
-- tahapan nonaktif di Beranda tidak muncul sebagai opsi status admin dan tidak tampil pada timeline publik
+- admin `Data Pendaftar` sekarang dapat memindahkan pendaftar ke `Status Kustom` aktif dari `Pengaturan Web`, misalnya `Seleksi Administrasi`, `Ujian Tulis`, `Wawancara`, atau status lain yang disusun panitia
+- status kustom aktif menjadi status awal pendaftar publik sesuai urutan pertama; bila belum ada status kustom aktif, sistem tetap fallback ke tahapan aktif dari Beranda
+- status kustom nonaktif tidak muncul sebagai opsi status admin
+- akses perubahan status pendaftar dapat diberikan granular melalui permission `ppdb.status.update`; permission lama `ppdb.update` tetap menjadi akses penuh untuk kompatibilitas role admin existing
+- tahapan nonaktif di Beranda tidak tampil pada timeline publik
 - halaman status tidak mengekspos `invoice_access_token`; invoice detail dan perubahan metode pembayaran tetap memakai link invoice bertoken
 - website publik PPDB dan halaman invoice sekarang menyediakan tautan ke halaman cek status pendaftaran
 
@@ -844,3 +848,159 @@ Dokumen ini mencatat apa saja yang sudah dikerjakan pada tahap awal setup projec
 - histori `student_classroom_assignments` tetap disimpan; penempatan aktif lama dinonaktifkan ketika siswa dipindah ke kelas lain
 - admin dapat mengeluarkan siswa dari kelas aktif; histori penempatan ditutup dengan tanggal keluar dan data siswa dilepas dari `classroom_id`
 - halaman ini menjadi langkah operasional setelah pembentukan kelas tahun ajaran dan sebelum workflow lanjutan seperti presensi harian siswa, rapor, dan kenaikan kelas
+
+### 45. Akademik Kurikulum, Penawaran Mapel, dan Jadwal Siswa
+- flow akademik sekarang mengikuti arah PRD `perubahan_kelas_hingga_jadwal.md` dari kurikulum hingga jadwal siswa:
+  - `curriculums`
+  - `academic_terms`
+  - `academic_periods`
+  - `subject_offerings`
+  - `teaching_assignments`
+  - `teaching_assignment_teachers`
+  - `schedule_entries`
+- tabel instansi sekarang menyimpan konfigurasi akademik seperti tingkat, mode term, default kurikulum, durasi JP, batas JP harian, dan hari sekolah
+- `Kelas Tahun Ajaran` sekarang dapat ditautkan ke periode akademik dan ruang agar kelas tidak hanya bergantung pada tahun ajaran global
+- `Mata Pelajaran` sekarang memisahkan master mapel dan penawaran mapel per kurikulum, instansi, tingkat, jurusan, dan periode akademik
+- form jadwal sekarang membaca opsi mapel dari `subject_offerings`, sehingga pilihan mapel mengikuti konteks kelas/periode akademik
+- penyimpanan jadwal legacy `academic_schedules` sekarang ikut menyinkronkan `schedule_entries` agar jadwal operasional baru tetap kompatibel dengan presensi existing
+- siswa memiliki halaman jadwal:
+  - `portal/siswa/jadwal` untuk portal siswa aktif
+  - `students/{student}/schedule` untuk admin yang memiliki izin melihat siswa
+- jadwal siswa diturunkan dari penempatan kelas aktif siswa, kelas/periode akademik, `schedule_entries`, assignment mapel, dan guru pengajar
+- seeder akademik sekarang membuat kurikulum, periode akademik, penawaran mapel, teaching assignment, homeroom, ruang, slot waktu, dan schedule entry contoh
+
+### 46. Penyelesaian PRD Akademik v2 dan Flow Jadwal
+- konsep PRD `perubahan_kelas_hingga_jadwal.md` dilengkapi sampai flow operasional:
+  - Tahun Ajaran global dan Periode Akademik per instansi
+  - Kurikulum dan penawaran mapel per konteks instansi/tingkat/jurusan/periode
+  - Kelas Tahun Ajaran dengan detail periode, ruang, wali, siswa, mapel, dan jadwal
+  - Penugasan guru berbasis `teaching_assignment_teachers` untuk `LEAD`, `CO_TEACHER`, dan pergantian aktif
+  - Jadwal siswa, jadwal guru, dan jadwal kelas dari `schedule_entries`
+  - Promosi kelas dengan preview/dry-run sebelum commit
+- constraint database ditambahkan untuk menjaga aturan utama PRD:
+  - tahun ajaran unik global berdasarkan nama, dengan status aktif yang boleh lebih dari satu agar tahun berjalan dan tahun persiapan bisa dipakai bersamaan
+  - periode dasar tahun ajaran hanya `Ganjil` dan `Genap`; periode operasional tetap mengikuti konteks instansi
+  - periode akademik aktif tunggal per instansi
+  - penawaran mapel unik berdasarkan konteks kurikulum/periode/tingkat/jurusan
+  - wali utama aktif tunggal per kelas
+  - penempatan siswa aktif tunggal per periode
+  - guru `LEAD` aktif tunggal per assignment
+  - jadwal tidak bentrok untuk kelas, ruang, dan guru lead pada slot yang sama
+- operasi penggantian wali kelas dan guru pengampu dibuat append-only: row lama ditutup, row baru dibuat, sehingga histori tetap bisa diaudit
+- halaman baru tersedia untuk:
+  - `Akademik > Tahun Ajaran`
+  - `Akademik > Penugasan Guru`
+  - `Akademik > Promosi Kelas`
+  - detail `Akademik > Kelas`
+  - portal jadwal guru
+- API akademik minimal tersedia untuk konsumsi jadwal dan workflow PRD:
+  - jadwal siswa
+  - jadwal guru
+  - jadwal kelas
+  - pembuatan tahun ajaran
+  - assign/replace wali kelas
+  - assign guru pengampu
+  - preview dan commit promosi kelas
+- halaman `Mata Pelajaran` sekarang memiliki workflow salin penawaran antar kurikulum/periode agar setup kurikulum tidak perlu diinput ulang dari nol
+- seeder akademik dan master siswa disesuaikan untuk membuat data fresh yang mencakup tahun berjalan, periode, penawaran mapel, assignment guru, jadwal, wali kelas, kelas target tahun berikutnya, dan contoh flow promosi kelas
+
+### 47. Konfigurasi Jam Pelajaran Per Instansi
+- halaman `Akademik > Jadwal Pelajaran` sekarang memiliki modal `Atur Jam Pelajaran` untuk konfigurasi per instansi:
+  - jam mulai pelajaran
+  - durasi 1 JP dalam menit
+  - jam istirahat pertama dan kedua dalam format mulai-selesai
+  - maksimal JP per hari
+- form tambah/edit jadwal tidak lagi mengandalkan input jam mulai dan jam selesai manual; operator memilih `Mulai JP Ke` dan `Jumlah JP Pertemuan`
+- backend menghitung `start_time` dan `end_time` dari konfigurasi instansi, termasuk melewati interval istirahat, sehingga satu mapel bisa punya jumlah JP berbeda di hari berbeda
+- `academic_schedules` sekarang menyimpan `start_slot_number` dan `jp_count` sebagai jejak operasional jadwal
+- `staff_institutions` sekarang menyimpan `lesson_breaks` sebagai konfigurasi istirahat per instansi
+- seeder akademik disesuaikan agar jadwal contoh memakai konfigurasi JP instansi dan slot JP yang eksplisit
+
+### 48. Friendly Database Error Handling
+- bootstrap exception handler sekarang menangani `QueryException`, `PDOException`, dan `LostConnectionException`
+- request web yang terkena error database menampilkan halaman sistem `errors.database` dengan status `503`, bukan halaman crash Laravel
+- request API atau JSON yang terkena error database mengembalikan pesan JSON generik dengan status `503`
+- halaman error database tidak memanggil auth atau query database tambahan agar aman ketika koneksi database sedang bermasalah
+- detail teknis seperti `SQLSTATE`, query SQL, binding, host, credential, dan stack trace tidak ditampilkan ke antarmuka pengguna
+
+### 49. Standarisasi Akses Record, API Envelope, dan Render Read-Only
+- `RecordAccessService` ditambahkan sebagai pintu reusable untuk memeriksa akses record berbasis role, profile pengguna, dan instansi
+- API jadwal siswa, jadwal guru, dan jadwal kelas sekarang melakukan authorization per record, bukan hanya izin global seperti `students.view`
+- route web detail kelas, penempatan siswa, jadwal siswa, dan jadwal guru ikut memeriksa scope record sebelum menampilkan halaman
+- API response helper `ApiResponse` ditambahkan agar endpoint baru dan endpoint auth memakai envelope `data` atau `message` yang konsisten
+- endpoint API akademik dan auth mulai diseragamkan ke pola response tersebut
+- validasi dan otorisasi endpoint API akademik dipindahkan ke FormRequest agar rules, route-model authorization, dan controller orchestration lebih terpisah
+- response API untuk validation error dan not found distandarkan ke pesan aman internal sistem, bukan pesan teknis Laravel/model
+- promosi kelas sekarang menolak decision yang tidak dikenal agar input bebas tidak diam-diam diproses sebagai promosi
+- list siswa, guru, staf, dan pendaftar PPDB memakai scope instansi reusable agar user non-platform tidak melihat data lintas instansi meskipun memiliki permission view
+- route/form edit siswa, guru, dan staf menambahkan guard record-level sehingga permission update saja tidak cukup untuk mengedit record instansi lain
+- halaman public foundation, profil instansi, dan PPDB preview memakai metode read-only default agar GET/render tidak membuat record pengaturan secara diam-diam
+- opsi mata pelajaran pada form jadwal tidak lagi membuat periode akademik saat render; pembuatan/ensure data tetap berada pada alur write eksplisit
+- halaman error `403`, `419`, `429`, dan `500` ditambahkan agar production tidak jatuh ke tampilan error Laravel standar
+
+### 50. Optimasi Query List, Statistik, dan Index Awal
+- repository list siswa, guru, staf, dan pendaftar PPDB dikurangi eager-load detail yang tidak dipakai tabel agar payload per halaman lebih ringan
+- statistik jadwal dan mata pelajaran tidak lagi hydrate semua row hanya untuk menghitung total/aktif/distinct; perhitungan dipindahkan ke aggregate SQL
+- migration index performa ditambahkan untuk filter/sort inti: siswa, guru, staf, PPDB, jadwal, mata pelajaran, penawaran mapel, schedule entries, dan penempatan siswa
+- query konflik jadwal didukung index komposit `classroom/teacher + day + start/end time` agar validasi bentrok tetap murah saat data jadwal bertambah
+- scope instansi sebelumnya tetap dipertahankan sehingga index mengikuti pola akses paling sering: filter instansi terlebih dahulu, lalu status/tahun/kelas/tipe/sort nama
+
+### 51. Production Security Hardening
+- halaman status publik PPDB sekarang membutuhkan `registration_number` dan `access_key`, sehingga nomor pendaftaran yang mudah ditebak tidak cukup untuk membuka status, invoice, dan data pendaftar
+- `invoice_access_token` disembunyikan dari serialisasi model dan tidak dirender ulang ke input status publik setelah dipakai
+- pencarian status PPDB memuat relasi detail hanya setelah access key cocok agar request gagal tetap murah dan tidak membuka data tambahan
+- validasi upload foto siswa, guru, dan staf memakai MIME allowlist, bukan hanya ekstensi file
+- preview upload Livewire untuk foto/gambar menangani file yang tidak bisa dipratinjau tanpa membuat halaman crash
+- helper referensi JSON PPDB pada master data mengunci nama kolom raw SQL dengan allowlist sebelum query `whereRaw`
+- middleware security headers mendukung `Content-Security-Policy` berbasis konfigurasi untuk deployment production tanpa memaksa CSP pada lokal/Vite
+- bootstrap middleware menyiapkan `TRUSTED_PROXIES` agar request HTTPS di belakang reverse proxy tetap terdeteksi benar untuk HSTS dan URL aman
+- `.env.example` menambahkan baseline env security untuk secure cookie, http-only session, same-site session, trusted proxy, dan CSP
+
+### 52. Mobile API Login Kartu dan Proteksi File PPDB
+- siswa dan guru sekarang memiliki jalur login mobile melalui `POST /api/v1/auth/card-login` menggunakan `role`, `card_number`, dan PIN
+- PIN kartu disimpan sebagai hash pada `member_cards.pin_hash`; nilai PIN asli tidak disimpan dan tidak dikirim ulang
+- login kartu hanya valid untuk profile siswa/guru yang aktif, user tertaut yang aktif, dan role yang cocok dengan jenis profile
+- akun mobile siswa/guru dapat diprovision dari service manajemen siswa/guru dan seeder, dengan PIN awal seed dikendalikan melalui `SEED_MOBILE_PIN`
+- limiter `api-login` sekarang memakai identifier `email` atau `card_number` ditambah IP, sehingga login kartu tidak jatuh ke throttle IP-only
+- perubahan PIN atau penghapusan kartu mencabut access token Sanctum dan refresh token API aktif milik user terkait
+- upload dokumen PPDB memakai konfigurasi disk khusus `CENDEKIA_PPDB_UPLOAD_DISK` dengan default `minio`, terpisah dari disk media publik untuk logo/foto web
+- detail pendaftar PPDB tidak lagi merender URL storage publik langsung untuk dokumen upload; file dibuka melalui route admin `ppdb.applicants.files.show`
+- route file PPDB dilindungi auth, permission `ppdb.view`, dan `RecordAccessService::canViewPpdbRegistration()` agar akses record tetap mengikuti scope instansi
+
+### 53. Standar Storage Dokumen MinIO
+- konfigurasi storage dokumen dipusatkan melalui `CENDEKIA_DOCUMENT_DISK`, dengan default `minio`
+- `CENDEKIA_PPDB_UPLOAD_DISK` mengikuti `CENDEKIA_DOCUMENT_DISK` bila tidak dioverride, sehingga dokumen PPDB tidak kembali ke disk lokal secara tidak sengaja
+- disk `minio` memakai `S3_VISIBILITY=private` sebagai default `.env.example`, dan upload dokumen PPDB tetap memaksa object visibility `private`; dokumen dibaca melalui route/controller terotorisasi, bukan URL publik bucket
+- struktur folder dokumen PPDB dirapikan menjadi `documents/ppdb/{kode-instansi}/{tahun-ajaran}/{nomor-pendaftaran}/{field}/file`, sehingga object storage tetap mudah diaudit per domain, instansi, periode, dan pendaftar
+- media publik seperti logo, galeri, dan foto profil tetap memakai `CENDEKIA_MEDIA_DISK` agar kategori file publik dan dokumen sensitif tidak tercampur
+
+### 54. Audit Log Export dan Retention Archive
+- audit log tetap menjadi event aplikasi yang dipersist ke tabel `audit_logs`, tetapi schema sekarang dilengkapi metadata operasional:
+  - `institution_id`
+  - `severity`
+  - `source`
+  - `outcome`
+  - `request_id`
+  - `retention_until`
+- tabel `audit_log_archives` ditambahkan untuk mencatat hasil arsip audit log ke object storage, termasuk disk, path, jumlah record, ukuran file, checksum, periode data, cutoff, dan filter
+- halaman `Audit Log` sekarang memiliki tombol `Download CSV` yang mengikuti filter search/kategori aktif
+- route export `audit-logs.export` dilindungi permission `audit-logs.view` dan mengalirkan file CSV tanpa menyimpan payload besar di database
+- command `audit-logs:archive-prune` mengarsipkan log yang melewati retention ke disk arsip, default `minio`, lalu menghapus record lama dari DB setelah file arsip berhasil dibuat
+- scheduler menjalankan command retention setiap hari sesuai `CENDEKIA_AUDIT_ARCHIVE_SCHEDULE`, default `02:30`, dengan lock agar tidak tumpang tindih
+- konfigurasi retention dapat diatur lewat:
+  - `CENDEKIA_AUDIT_RETENTION_DAYS`
+  - `CENDEKIA_AUDIT_ARCHIVE_DISK`
+  - `CENDEKIA_AUDIT_ARCHIVE_PATH`
+  - `CENDEKIA_AUDIT_ARCHIVE_SCHEDULE`
+
+### 55. Excel Bulk Import/Export Data Awal
+- dependency runtime `phpoffice/phpspreadsheet` ditambahkan agar import/export data awal memakai file Excel `.xlsx`, bukan CSV
+- helper `ExcelWorkbook` menjadi pintu baca/tulis workbook, validasi header wajib, pembatasan maksimal baris, streaming download, dan proteksi formula injection pada nilai export
+- template import Excel sekarang menambahkan sheet `Referensi` dan dropdown native Excel pada kolom master data agar admin tidak mengetik kode bebas yang rawan salah
+- halaman daftar siswa, guru, dan kelas sekarang memiliki panel reusable `x-admin.excel-actions` untuk download template, export data, dan upload import Excel
+- import siswa memakai `nis` sebagai kunci update, lalu mengaitkan data ke `institution_code`, `academic_year`, `classroom_code`, data kartu, dan PIN mobile bila diisi
+- import guru memakai `employee_number` sebagai kunci update, lalu mengaitkan data ke `institution_code`, `teacher_type_code`, data kartu, dan PIN mobile bila diisi
+- update import siswa/guru mempertahankan kartu lama bila kolom kartu dikosongkan, sehingga upload koreksi data tidak menghapus kartu secara tidak sengaja
+- import kelas mendukung dua tipe: `templates` untuk master kelas dan `instances` untuk kelas tahun ajaran; keduanya memakai kode operasional yang bisa diisi admin, bukan UUID internal
+- route Excel dilindungi permission backend: export memakai permission view, import/template memakai permission create/manage, dan import siswa/guru membutuhkan create serta update karena bersifat upsert
+- service import tetap memeriksa `RecordAccessService` agar user non-platform tidak bisa import atau update data lintas instansi

@@ -9,6 +9,7 @@ use App\Models\Major;
 use App\Models\PpdbWebSetting;
 use App\Models\StaffInstitution;
 use App\Models\User;
+use App\Services\PpdbWebSettingsService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\StaffMasterDataSeeder;
 use Database\Seeders\StudentDummySeeder;
@@ -393,6 +394,7 @@ class PpdbWebSettingsTest extends TestCase
         $this->seed(StudentDummySeeder::class);
 
         $institution = StaffInstitution::query()->where('code', 'madrasah')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
 
         $response = $this->get(route('ppdb.public.show', $institution->code));
 
@@ -404,8 +406,6 @@ class PpdbWebSettingsTest extends TestCase
             ->assertSee('Belum ada jadwal gelombang yang dipublikasikan oleh admin.')
             ->assertSee('Konten persyaratan belum diisi oleh admin.')
             ->assertDontSee('Tambahkan teks, gambar, dan susunan konten persyaratan PPDB sesuai kebutuhan instansi.');
-
-        $setting = PpdbWebSetting::query()->where('institution_id', $institution->id)->firstOrFail();
 
         $this->assertDatabaseHas('ppdb_page_visits', [
             'institution_id' => $institution->id,

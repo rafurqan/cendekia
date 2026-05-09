@@ -8,9 +8,11 @@ use App\Livewire\Concerns\InteractsWithPerPage;
 use App\Models\Classroom;
 use App\Models\Student;
 use App\Services\ClassroomStudentAssignmentService;
+use App\Services\RecordAccessService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -58,9 +60,14 @@ class ClassroomStudentAssignment extends Component
 
         $this->classroomId = $classroomId;
         $this->initializePerPage();
-        $this->canManage = Gate::allows(PermissionName::AcademicManage->value);
 
         $classroom = $this->classroom();
+        $access = app(RecordAccessService::class);
+
+        abort_unless($access->canViewClassroom(Auth::user(), $classroom), 403);
+
+        $this->canManage = Gate::allows(PermissionName::AcademicManage->value)
+            && $access->canManageClassroom(Auth::user(), $classroom);
 
         $this->assignmentStartedAt = $classroom->academicYear?->start_date?->format('Y-m-d') ?? now()->toDateString();
         $this->assignmentEndedAt = $classroom->academicYear?->end_date?->format('Y-m-d') ?? '';
@@ -94,6 +101,8 @@ class ClassroomStudentAssignment extends Component
         Gate::authorize(PermissionName::AcademicManage->value);
 
         $classroom = $this->classroom();
+        abort_unless(app(RecordAccessService::class)->canManageClassroom(Auth::user(), $classroom), 403);
+
         $validated = $this->validate(
             $this->assignmentRules($classroom),
             [],
@@ -116,6 +125,7 @@ class ClassroomStudentAssignment extends Component
     public function confirmRemoveStudent(string $studentId): void
     {
         Gate::authorize(PermissionName::AcademicManage->value);
+        abort_unless(app(RecordAccessService::class)->canManageClassroom(Auth::user(), $this->classroom()), 403);
 
         $student = Student::query()
             ->whereKey($studentId)
@@ -143,6 +153,7 @@ class ClassroomStudentAssignment extends Component
     public function removeStudent(ClassroomStudentAssignmentService $service): void
     {
         Gate::authorize(PermissionName::AcademicManage->value);
+        abort_unless(app(RecordAccessService::class)->canManageClassroom(Auth::user(), $this->classroom()), 403);
 
         if (blank($this->removeStudentId)) {
             return;

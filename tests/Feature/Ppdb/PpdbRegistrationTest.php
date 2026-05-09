@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ppdb;
 
 use App\Enums\FinanceTransactionType;
+use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Livewire\Ppdb\ApplicantsIndex;
 use App\Livewire\Ppdb\PaymentsIndex;
@@ -13,6 +14,7 @@ use App\Models\Occupation;
 use App\Models\PpdbRegistration;
 use App\Models\PpdbRegistrationPayment;
 use App\Models\StaffInstitution;
+use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\PpdbRegistrationService;
@@ -329,10 +331,17 @@ class PpdbRegistrationTest extends TestCase
         ])->assertNotFound();
     }
 
+    public function test_ppdb_document_storage_defaults_to_private_minio_disk(): void
+    {
+        $this->assertSame('minio', config('cendekia.storage.document_disk'));
+        $this->assertSame('minio', config('cendekia.storage.ppdb_upload_disk'));
+    }
+
     public function test_public_registration_can_be_submitted_and_then_seen_in_admin_listing(): void
     {
-        Storage::fake('public');
-        config()->set('cendekia.storage.media_disk', 'public');
+        Storage::fake('minio');
+        config()->set('cendekia.storage.document_disk', 'minio');
+        config()->set('cendekia.storage.ppdb_upload_disk', 'minio');
 
         $admin = $this->actingAsAdmin();
         $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
@@ -414,7 +423,15 @@ class PpdbRegistrationTest extends TestCase
         $this->assertNotNull($registration->invoice_access_token);
         $this->assertSame('QRIS', $registration->preferred_payment_method);
         $this->assertSame($major->id, data_get($registration->submitted_data, 'jurusan.value'));
-        Storage::disk('public')->assertExists(data_get($registration->submitted_data, 'custom_'.$setting->custom_form_sections[0]['id'].'.path'));
+        $uploadedFile = data_get($registration->submitted_data, 'custom_'.$setting->custom_form_sections[0]['id']);
+
+        $this->assertSame('minio', data_get($uploadedFile, 'disk'));
+        $this->assertSame('private', data_get($uploadedFile, 'visibility'));
+        $this->assertStringStartsWith(
+            'documents/ppdb/school/2026-2027/'.$registration->registration_number.'/custom-',
+            (string) data_get($uploadedFile, 'path'),
+        );
+        Storage::disk('minio')->assertExists(data_get($uploadedFile, 'path'));
         $this->assertDatabaseHas('audit_logs', [
             'event_name' => 'ppdb.registrations.submitted',
             'subject_type' => 'ppdb-registration',
@@ -437,6 +454,72 @@ class PpdbRegistrationTest extends TestCase
             ->assertSeeLivewire(ApplicantsIndex::class)
             ->assertSee('Calon Siswa A')
             ->assertSee($registration->registration_number);
+    }
+
+    public function test_admin_views_ppdb_uploaded_files_through_authorized_route(): void
+    {
+        Storage::fake('minio');
+        config()->set('cendekia.storage.document_disk', 'minio');
+        config()->set('cendekia.storage.ppdb_upload_disk', 'minio');
+
+        $admin = $this->actingAsAdmin();
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $path = 'documents/ppdb/school/2026-2027/PPDB-20260425-FILE/kartu-keluarga/dokumen-pendukung.pdf';
+
+        Storage::disk('minio')->put($path, 'fake ppdb document');
+
+        $registration = PpdbRegistration::query()->create([
+            'institution_id' => $institution->id,
+            'ppdb_web_setting_id' => $setting->id,
+            'academic_year_id' => $setting->academic_year_id,
+            'registration_number' => 'PPDB-20260425-FILE',
+            'applicant_name' => 'Calon Dokumen',
+            'applicant_email' => 'dokumen@example.test',
+            'applicant_phone' => '081199988877',
+            'status' => 'new',
+            'submitted_data' => [
+                'kartu-keluarga' => [
+                    'path' => $path,
+                    'disk' => 'minio',
+                    'original_name' => 'dokumen-pendukung.pdf',
+                    'mime_type' => 'application/pdf',
+                    'size' => 18,
+                    'label' => 'Kartu Keluarga',
+                    'visibility' => 'private',
+                ],
+            ],
+            'form_schema_snapshot' => [
+                'sections' => [[
+                    'id' => 'form-dokumen',
+                    'title' => 'Dokumen',
+                    'description' => 'Dokumen pendukung.',
+                    'fields' => [[
+                        'key' => 'kartu-keluarga',
+                        'label' => 'Kartu Keluarga',
+                        'input_type' => 'file',
+                    ]],
+                ]],
+            ],
+            'submitted_at' => now(),
+        ]);
+
+        $fileRoute = route('ppdb.applicants.files.show', [$registration, 'kartu-keluarga']);
+
+        $this->get($fileRoute)
+            ->assertRedirect(route('login'));
+
+        $fileResponse = $this->actingAs($admin)
+            ->get($fileRoute)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->assertSame('fake ppdb document', $fileResponse->streamedContent());
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSee($fileRoute, false)
+            ->assertDontSee('/storage/documents/ppdb', false);
     }
 
     public function test_admin_can_update_applicant_status_and_internal_notes(): void
@@ -872,6 +955,7 @@ class PpdbRegistrationTest extends TestCase
         $this->get(route('ppdb.public.status', [
             'institution' => $institution->code,
             'registration_number' => $registration->registration_number,
+            'access_key' => $registration->invoice_access_token,
         ]))
             ->assertOk()
             ->assertSee($registration->registration_number)
@@ -887,10 +971,38 @@ class PpdbRegistrationTest extends TestCase
 
         $this->get(route('ppdb.public.status', [
             'institution' => $institution->code,
+            'registration_number' => $registration->registration_number,
+            'access_key' => 'kode-akses-salah',
+        ]))
+            ->assertOk()
+            ->assertSee('Nomor pendaftaran tidak ditemukan')
+            ->assertDontSee($registration->invoice_number)
+            ->assertDontSee('Calon Status')
+            ->assertDontSee($registration->invoice_access_token);
+
+        $this->get(route('ppdb.public.status', [
+            'institution' => $institution->code,
             'registration_number' => 'PPDB-2026-TIDAK-ADA',
+            'access_key' => 'kode-akses-salah',
         ]))
             ->assertOk()
             ->assertSee('Nomor pendaftaran tidak ditemukan');
+    }
+
+    public function test_public_status_requires_access_key_when_registration_number_is_supplied(): void
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $this->clearPpdbRegistrationRateLimit($institution);
+
+        $this->from(route('ppdb.public.status', $institution->code))
+            ->get(route('ppdb.public.status', [
+                'institution' => $institution->code,
+                'registration_number' => 'PPDB-2026-0001',
+            ]))
+            ->assertRedirect(route('ppdb.public.status', $institution->code))
+            ->assertSessionHasErrors('access_key');
     }
 
     public function test_daftar_ulang_summary_uses_configured_fees_and_required_registration_data(): void
@@ -983,6 +1095,7 @@ class PpdbRegistrationTest extends TestCase
         $this->get(route('ppdb.public.status', [
             'institution' => $institution->code,
             'registration_number' => $registration->registration_number,
+            'access_key' => $registration->invoice_access_token,
         ]))
             ->assertOk()
             ->assertSee('Daftar Ulang')
@@ -1077,6 +1190,184 @@ class PpdbRegistrationTest extends TestCase
             'subject_type' => 'ppdb-registration',
             'subject_id' => $registration->id,
         ]);
+    }
+
+    public function test_custom_ppdb_statuses_drive_initial_and_admin_workflow_statuses(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+        $registrationService = app(PpdbRegistrationService::class);
+        $administrationStatus = [
+            'id' => (string) Str::uuid(),
+            'name' => 'Seleksi Administrasi',
+            'order' => 1,
+            'is_active' => true,
+            'applicant_total' => 0,
+            'created_at' => now()->toIso8601String(),
+        ];
+        $interviewStatus = [
+            'id' => (string) Str::uuid(),
+            'name' => 'Wawancara Orang Tua',
+            'order' => 2,
+            'is_active' => true,
+            'applicant_total' => 0,
+            'created_at' => now()->toIso8601String(),
+        ];
+        $inactiveStatus = [
+            'id' => (string) Str::uuid(),
+            'name' => 'Status Nonaktif',
+            'order' => 3,
+            'is_active' => false,
+            'applicant_total' => 0,
+            'created_at' => now()->toIso8601String(),
+        ];
+        $initialStatusValue = $registrationService->customWorkflowStatusValue($administrationStatus);
+        $interviewStatusValue = $registrationService->customWorkflowStatusValue($interviewStatus);
+
+        $setting->update([
+            'ppdb_status' => 'active',
+            'custom_statuses' => [$administrationStatus, $interviewStatus, $inactiveStatus],
+        ]);
+
+        $this->clearPpdbRegistrationRateLimit($institution);
+
+        $response = $this->post(route('ppdb.public.register.store', $institution->code), [
+            'values' => $this->validPublicRegistrationValues(),
+        ]);
+
+        $registration = PpdbRegistration::query()->firstOrFail();
+
+        $response->assertRedirect(route('ppdb.public.invoice', [
+            'institution' => $institution->code,
+            'registration' => $registration->invoice_number,
+            'key' => $registration->invoice_access_token,
+        ]));
+
+        $this->assertSame($initialStatusValue, $registration->status);
+        $this->assertSame('Seleksi Administrasi', $registrationService->statusLabel($registration->status, $setting));
+
+        $this->actingAs($admin);
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSee('Seleksi Administrasi')
+            ->assertSee('Wawancara Orang Tua')
+            ->assertDontSee('Status Nonaktif')
+            ->set('status', $interviewStatusValue)
+            ->call('updateWorkflow')
+            ->assertHasNoErrors()
+            ->assertSee('Status pendaftar berhasil diperbarui.');
+
+        $this->assertSame($interviewStatusValue, $registration->refresh()->status);
+    }
+
+    public function test_status_update_permission_can_change_applicant_status_without_payment_access(): void
+    {
+        $operator = $this->actingAsUserWithPermissions([
+            PermissionName::PpdbView->value,
+            PermissionName::PpdbStatusUpdate->value,
+        ]);
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+
+        $registration = PpdbRegistration::query()->create([
+            'institution_id' => $institution->id,
+            'ppdb_web_setting_id' => $setting->id,
+            'academic_year_id' => $setting->academic_year_id,
+            'registration_number' => 'PPDB-20260504-STATUS',
+            'invoice_number' => 'INV-PPDB-2026-STATUS',
+            'invoice_access_token' => Str::random(48),
+            'applicant_name' => 'Calon Status Saja',
+            'applicant_email' => 'status.only@example.test',
+            'applicant_phone' => '081122220001',
+            'status' => 'verified',
+            'payment_status' => 'unpaid',
+            'preferred_payment_method' => 'Tunai',
+            'payment_amount' => 100000,
+            'minimum_payment_amount' => 100000,
+            'paid_amount' => 0,
+            'submitted_data' => ['full_name' => 'Calon Status Saja'],
+            'form_schema_snapshot' => ['sections' => []],
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($operator);
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSet('canUpdateStatus', true)
+            ->assertSet('canValidatePayment', false)
+            ->assertSee('Status pendaftaran')
+            ->assertDontSee('Nominal pembayaran')
+            ->set('status', 'accepted')
+            ->call('updateWorkflow')
+            ->assertHasNoErrors()
+            ->assertSee('Status pendaftar berhasil diperbarui.');
+
+        $this->assertSame('accepted', $registration->refresh()->status);
+    }
+
+    public function test_payment_validation_permission_can_record_payment_without_status_access(): void
+    {
+        $operator = $this->actingAsUserWithPermissions([
+            PermissionName::PpdbView->value,
+            PermissionName::PpdbPaymentValidate->value,
+        ]);
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $setting = app(PpdbWebSettingsService::class)->forInstitution($institution);
+
+        $registration = PpdbRegistration::query()->create([
+            'institution_id' => $institution->id,
+            'ppdb_web_setting_id' => $setting->id,
+            'academic_year_id' => $setting->academic_year_id,
+            'registration_number' => 'PPDB-20260504-PAYMENT',
+            'invoice_number' => 'INV-PPDB-2026-PAYMENT',
+            'invoice_access_token' => Str::random(48),
+            'applicant_name' => 'Calon Validasi Bayar',
+            'applicant_email' => 'payment.only@example.test',
+            'applicant_phone' => '081122220002',
+            'status' => 'verified',
+            'payment_snapshot' => [
+                'schedule_name' => 'Gelombang 1',
+                'billing_type_name' => 'Uang Pendaftaran',
+                'amount' => 100000,
+                'minimum_payment' => 100000,
+            ],
+            'payment_status' => 'unpaid',
+            'preferred_payment_method' => 'Tunai',
+            'payment_amount' => 100000,
+            'minimum_payment_amount' => 100000,
+            'paid_amount' => 0,
+            'submitted_data' => ['full_name' => 'Calon Validasi Bayar'],
+            'form_schema_snapshot' => ['sections' => []],
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($operator);
+
+        Livewire::test(PaymentsIndex::class)
+            ->call('selectRegistration', $registration->id)
+            ->assertSet('canUpdate', false)
+            ->assertSet('canValidatePayment', true)
+            ->set('paymentForm.amount', '100000')
+            ->set('paymentForm.payment_method', 'Tunai')
+            ->set('paymentForm.paid_at', now()->format('Y-m-d'))
+            ->call('recordPayment')
+            ->assertHasNoErrors()
+            ->assertSee('Pembayaran PPDB berhasil dicatat.');
+
+        $registration->refresh();
+
+        $this->assertSame('paid', $registration->payment_status);
+        $this->assertSame(100000, $registration->paid_amount);
+
+        Livewire::test(ApplicantsIndex::class)
+            ->call('showDetails', $registration->id)
+            ->assertSet('canUpdateStatus', false)
+            ->assertSet('canValidatePayment', true)
+            ->assertDontSee('Status pendaftaran')
+            ->assertSee('Nominal pembayaran');
     }
 
     public function test_public_registration_rejects_honeypot_and_unsafe_uploads(): void
@@ -1416,6 +1707,30 @@ class PpdbRegistrationTest extends TestCase
         $admin->syncRoles([RoleName::Admin->value]);
 
         return $admin;
+    }
+
+    /**
+     * @param  array<int, string>  $permissions
+     */
+    protected function actingAsUserWithPermissions(array $permissions): User
+    {
+        $this->seedBaseData();
+
+        $institution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+        $profile = StaffProfile::query()->create([
+            'institution_id' => $institution->id,
+            'full_name' => 'Operator PPDB',
+            'email' => 'operator-ppdb@example.test',
+            'status' => 'active',
+        ]);
+        $user = User::factory()->create();
+        $user->forceFill([
+            'profileable_type' => $profile->getMorphClass(),
+            'profileable_id' => $profile->id,
+        ])->save();
+        $user->givePermissionTo($permissions);
+
+        return $user;
     }
 
     protected function seedBaseData(): void

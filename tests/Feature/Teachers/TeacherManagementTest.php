@@ -18,6 +18,7 @@ use Database\Seeders\StaffMasterDataSeeder;
 use Database\Seeders\TeacherMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -111,6 +112,8 @@ class TeacherManagementTest extends TestCase
             ->set('rankGroupId', RankGroup::query()->firstOrFail()->id)
             ->set('cardNumber', '300082938481')
             ->set('cardUid', 't1-t2-t3-t4-t5')
+            ->set('cardPin', '654321')
+            ->set('cardPinConfirmation', '654321')
             ->set('status', UserStatus::Active->value)
             ->set('photo', UploadedFile::fake()->image('teacher-photo.png'))
             ->call('save')
@@ -120,6 +123,8 @@ class TeacherManagementTest extends TestCase
 
         $this->assertSame('Budi Santoso', $teacher->full_name);
         $this->assertSame('300082938481', $teacher->memberCard?->card_number);
+        $this->assertTrue(Hash::check('654321', (string) $teacher->memberCard?->pin_hash));
+        $this->assertTrue($teacher->user?->hasRole(RoleName::Teacher->value) ?? false);
         $this->assertNotNull($teacher->photo_path);
         Storage::disk(config('cendekia.storage.media_disk'))->assertExists($teacher->photo_path);
         $this->assertDatabaseHas('audit_logs', [
@@ -127,6 +132,25 @@ class TeacherManagementTest extends TestCase
             'actor_user_id' => $this->admin->id,
             'subject_label' => 'Budi Santoso',
         ]);
+    }
+
+    public function test_teacher_photo_must_match_allowed_image_mime_type(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(Form::class)
+            ->set('institutionId', StaffInstitution::query()->firstOrFail()->id)
+            ->set('fullName', 'Guru Foto Berbahaya')
+            ->set('gender', Gender::Male->value)
+            ->set('phone', '081200000002')
+            ->set('teacherTypeId', TeacherType::query()->firstOrFail()->id)
+            ->set('employeeNumber', 'GRU-MIME-001')
+            ->set('status', UserStatus::Active->value)
+            ->set('photo', UploadedFile::fake()->create('teacher-photo.jpg', 10, 'application/x-php'))
+            ->call('save')
+            ->assertHasErrors(['photo' => 'mimes']);
+
+        $this->assertDatabaseMissing('teachers', ['employee_number' => 'GRU-MIME-001']);
     }
 
     public function test_admin_can_update_teacher_from_dedicated_edit_form(): void

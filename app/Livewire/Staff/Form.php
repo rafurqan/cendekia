@@ -12,6 +12,7 @@ use App\Models\StaffInstitution;
 use App\Models\StaffProfile;
 use App\Models\StaffType;
 use App\Repositories\StaffProfileRepository;
+use App\Services\RecordAccessService;
 use App\Services\StaffManagementService;
 use App\Support\MasterData\MasterDataSelectOptions;
 use Illuminate\Contracts\View\View;
@@ -124,6 +125,7 @@ class Form extends Component
             $staffResult = app(StaffProfileRepository::class)->findById($this->staffId);
             /** @var StaffProfile $staff */
             $staff = $staffResult->data() ?? abort(404);
+            abort_unless(app(RecordAccessService::class)->canManageStaffProfile(auth()->user(), $staff), 403);
 
             app(StaffManagementService::class)->update($staff, $payload);
 
@@ -202,6 +204,7 @@ class Form extends Component
         $staffResult = app(StaffProfileRepository::class)->findById($staffId);
         /** @var StaffProfile $staff */
         $staff = $staffResult->data() ?? abort(404);
+        abort_unless(app(RecordAccessService::class)->canManageStaffProfile(auth()->user(), $staff), 403);
 
         $this->institutionId = (string) ($staff->institution_id ?? '');
         $this->identityNumber = (string) ($staff->identity_number ?? '');
@@ -238,7 +241,7 @@ class Form extends Component
     protected function rules(): array
     {
         return [
-            'institutionId' => ['required', Rule::exists(StaffInstitution::class, 'id')],
+            'institutionId' => ['required', Rule::exists(StaffInstitution::class, 'id'), $this->institutionAccessRule()],
             'identityNumber' => ['nullable', 'string', 'max:50', Rule::unique(StaffProfile::class, 'identity_number')->ignore($this->staffId)],
             'fullName' => ['required', 'string', 'max:255'],
             'startDate' => ['nullable', 'date'],
@@ -258,7 +261,7 @@ class Form extends Component
             'cardNumber' => ['nullable', 'string', 'max:100', 'required_with:cardUid', Rule::unique(MemberCard::class, 'card_number')->ignore($this->memberCardId)],
             'cardUid' => ['nullable', 'string', 'max:100', Rule::unique(MemberCard::class, 'card_uid')->ignore($this->memberCardId)],
             'status' => ['required', new Enum(UserStatus::class)],
-            'photo' => ['nullable', 'file', 'max:10240', 'extensions:jpg,jpeg,png,heic,heif'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,heic,heif', 'max:10240'],
         ];
     }
 
@@ -292,6 +295,15 @@ class Form extends Component
         $this->cardCheckState = null;
         $this->cardCheckMessage = null;
         $this->resetErrorBag();
+    }
+
+    protected function institutionAccessRule(): callable
+    {
+        return function (string $attribute, mixed $value, callable $fail): void {
+            if (! app(RecordAccessService::class)->canAccessInstitution(auth()->user(), filled($value) ? (string) $value : null)) {
+                $fail('Instansi tidak valid untuk akun Anda.');
+            }
+        };
     }
 
     /**

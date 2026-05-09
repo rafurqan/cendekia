@@ -105,26 +105,33 @@ class PublicRegistrationController extends Controller
 
         $setting = $settingsService->forInstitution($institution);
         $registrationNumber = trim((string) $request->query('registration_number', ''));
+        $accessKey = trim((string) $request->query('access_key', ''));
         $registration = null;
 
         if ($registrationNumber !== '') {
             $request->validate([
                 'registration_number' => ['string', 'max:50'],
+                'access_key' => ['required', 'string', 'max:100'],
             ], attributes: [
                 'registration_number' => 'nomor pendaftaran',
+                'access_key' => 'kode akses',
             ]);
 
-            $registration = PpdbRegistration::query()
-                ->with(['institution', 'setting', 'academicYear', 'payments'])
+            $candidate = PpdbRegistration::query()
                 ->where('institution_id', $institution->id)
                 ->where('registration_number', $registrationNumber)
                 ->first();
+
+            if ($candidate instanceof PpdbRegistration && hash_equals((string) $candidate->invoice_access_token, $accessKey)) {
+                $registration = $candidate->load(['institution', 'setting', 'academicYear', 'payments']);
+            }
         }
 
         return view('ppdb.public-status', [
             'institution' => $institution,
             'setting' => $setting,
             'registrationNumber' => $registrationNumber,
+            'accessKey' => $accessKey,
             'registration' => $registration,
             'timeline' => $registration ? $registrationService->publicTrackingTimeline($registration) : [],
             'reRegistrationSummary' => $registration ? $registrationService->reRegistrationSummary($registration) : null,

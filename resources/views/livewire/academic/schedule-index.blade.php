@@ -24,13 +24,23 @@
             </div>
 
             @if ($canManage)
-                <button
-                    type="button"
-                    wire:click="openCreateScheduleModal"
-                    class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
-                >
-                    {{ $filteredClassroom ? 'Tambah Jadwal Kelas Ini' : 'Tambah Jadwal' }}
-                </button>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <button
+                        type="button"
+                        wire:click="openScheduleConfigModal"
+                        class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+                    >
+                        Atur Jam Pelajaran
+                    </button>
+
+                    <button
+                        type="button"
+                        wire:click="openCreateScheduleModal"
+                        class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                    >
+                        {{ $filteredClassroom ? 'Tambah Jadwal Kelas Ini' : 'Tambah Jadwal' }}
+                    </button>
+                </div>
             @endif
         </div>
 
@@ -42,6 +52,24 @@
                     {{ $filteredClassroom->institution?->name ?? '-' }} ·
                     {{ $filteredClassroom->gradeLevel?->name ?? 'Tanpa tingkat' }} ·
                     {{ $filteredClassroom->major?->name ?? 'Umum' }}
+                </p>
+                @if ($filteredClassroom->institution)
+                    <p class="mt-2 text-xs font-medium text-emerald-800">
+                        Jam mulai {{ substr((string) ($filteredClassroom->institution->lesson_start_time ?? '07:00'), 0, 5) }} ·
+                        1 JP {{ number_format((int) ($filteredClassroom->institution->jp_duration_minutes ?? 45), 0, ',', '.') }} menit ·
+                        Maksimal {{ number_format((int) ($filteredClassroom->institution->jp_per_day_max ?? 10), 0, ',', '.') }} JP/hari ·
+                        Istirahat: {{ $this->breakSummary($filteredClassroom->institution) }}
+                    </p>
+                @endif
+            </div>
+        @elseif ($scheduleContextInstitution)
+            <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
+                <p class="text-sm font-semibold text-emerald-900">Konfigurasi jam pelajaran: {{ $scheduleContextInstitution->name }}</p>
+                <p class="mt-2 text-sm text-emerald-800">
+                    Mulai {{ substr((string) ($scheduleContextInstitution->lesson_start_time ?? '07:00'), 0, 5) }} ·
+                    1 JP {{ number_format((int) ($scheduleContextInstitution->jp_duration_minutes ?? 45), 0, ',', '.') }} menit ·
+                    Maksimal {{ number_format((int) ($scheduleContextInstitution->jp_per_day_max ?? 10), 0, ',', '.') }} JP/hari ·
+                    Istirahat: {{ $this->breakSummary($scheduleContextInstitution) }}
                 </p>
             </div>
         @else
@@ -163,7 +191,10 @@
                                     <td class="px-6 py-4 font-semibold text-slate-900">{{ $schedule->day_of_week->label() }}</td>
                                     <td class="px-6 py-4 text-slate-600">
                                         <div class="font-medium text-slate-900">{{ $schedule->timeRange() }}</div>
-                                        <div class="mt-1 text-xs text-slate-500">Urutan {{ number_format($schedule->sort_order, 0, ',', '.') }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            {{ number_format((int) ($schedule->jp_count ?? 1), 0, ',', '.') }} JP ·
+                                            mulai JP {{ number_format((int) ($schedule->start_slot_number ?? 1), 0, ',', '.') }}
+                                        </div>
                                     </td>
                                     <td class="px-6 py-4">
                                         <div class="font-medium text-slate-900">{{ $schedule->classroom?->name ?? '-' }}</div>
@@ -394,29 +425,63 @@
                     </div>
 
                     <div>
-                        <label for="schedule-start-time" class="mb-2 block text-sm font-medium text-slate-700">Jam Mulai</label>
-                        <input
-                            id="schedule-start-time"
-                            type="time"
-                            wire:model="scheduleForm.start_time"
-                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        <label for="schedule-start-slot-number" class="mb-2 block text-sm font-medium text-slate-700">Mulai JP Ke</label>
+                        <select
+                            id="schedule-start-slot-number"
+                            wire:model.live="scheduleForm.start_slot_number"
+                            @disabled(! $selectedScheduleInstitution)
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
                         >
-                        @error('scheduleForm.start_time')
+                            @forelse ($slotOptions as $slot)
+                                <option value="{{ $slot['value'] }}">{{ $slot['label'] }}</option>
+                            @empty
+                                <option value="1">Pilih kelas dulu</option>
+                            @endforelse
+                        </select>
+                        @error('scheduleForm.start_slot_number')
                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                         @enderror
                     </div>
 
                     <div>
-                        <label for="schedule-end-time" class="mb-2 block text-sm font-medium text-slate-700">Jam Selesai</label>
-                        <input
-                            id="schedule-end-time"
-                            type="time"
-                            wire:model="scheduleForm.end_time"
-                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        <label for="schedule-jp-count" class="mb-2 block text-sm font-medium text-slate-700">Jumlah JP Pertemuan</label>
+                        <select
+                            id="schedule-jp-count"
+                            wire:model.live="scheduleForm.jp_count"
+                            @disabled(! $selectedScheduleInstitution)
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
                         >
-                        @error('scheduleForm.end_time')
+                            @forelse ($jpCountOptions as $option)
+                                <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                            @empty
+                                <option value="1">Pilih kelas dulu</option>
+                            @endforelse
+                        </select>
+                        @error('scheduleForm.jp_count')
                             <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                         @enderror
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                            <p class="text-sm font-semibold text-slate-900">Waktu hasil konfigurasi</p>
+                            @if ($selectedScheduleInstitution && $schedulePreviewTimeRange !== '')
+                                <p class="mt-2 text-sm text-slate-700">
+                                    {{ $schedulePreviewTimeRange }} ·
+                                    1 JP {{ number_format((int) ($selectedScheduleInstitution->jp_duration_minutes ?? 45), 0, ',', '.') }} menit ·
+                                    {{ number_format((int) ($scheduleForm['jp_count'] ?? 1), 0, ',', '.') }} JP
+                                </p>
+                                <p class="mt-1 text-xs text-slate-500">Istirahat: {{ $this->breakSummary($selectedScheduleInstitution) }}. Jika slot melewati istirahat, jam selesai otomatis bergeser.</p>
+                            @else
+                                <p class="mt-2 text-sm text-slate-500">Pilih kelas atau instansi terlebih dahulu untuk melihat hasil jam mulai dan selesai.</p>
+                            @endif
+                            @error('scheduleForm.start_time')
+                                <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                            @enderror
+                            @error('scheduleForm.end_time')
+                                <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
 
                     <div class="md:col-span-2">
@@ -498,6 +563,139 @@
 
                     <x-admin.loading-button target="saveSchedule" :loading="$this->formSubmitLoadingLabel()">
                         {{ $this->formSubmitLabel() }}
+                    </x-admin.loading-button>
+                </div>
+            </form>
+        </x-admin.modal-shell>
+    @endif
+
+    @if ($showScheduleConfigModal)
+        <x-admin.modal-shell
+            :show="true"
+            title="Atur Jam Pelajaran"
+            description="Konfigurasi ini berlaku per instansi dan dipakai untuk menghitung waktu jadwal dari JP mulai dan jumlah JP."
+            target="saveScheduleConfig"
+            message="Menyimpan konfigurasi jam pelajaran..."
+            closeAction="closeScheduleConfigModal"
+            maxWidth="2xl"
+        >
+            <form wire:submit="saveScheduleConfig" class="space-y-6">
+                <div class="grid gap-5 md:grid-cols-2">
+                    <div class="md:col-span-2">
+                        <label for="schedule-config-institution" class="mb-2 block text-sm font-medium text-slate-700">Instansi</label>
+                        <select
+                            id="schedule-config-institution"
+                            wire:model.live="scheduleConfigForm.institution_id"
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        >
+                            <option value="">Pilih instansi</option>
+                            @foreach ($institutions as $institution)
+                                <option value="{{ $institution->id }}">{{ $institution->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('scheduleConfigForm.institution_id')
+                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="schedule-config-lesson-start-time" class="mb-2 block text-sm font-medium text-slate-700">Jam Mulai Pelajaran</label>
+                        <input
+                            id="schedule-config-lesson-start-time"
+                            type="time"
+                            wire:model="scheduleConfigForm.lesson_start_time"
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        >
+                        @error('scheduleConfigForm.lesson_start_time')
+                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="schedule-config-jp-duration" class="mb-2 block text-sm font-medium text-slate-700">Durasi 1 JP (menit)</label>
+                        <input
+                            id="schedule-config-jp-duration"
+                            type="number"
+                            min="1"
+                            max="180"
+                            wire:model="scheduleConfigForm.jp_duration_minutes"
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        >
+                        @error('scheduleConfigForm.jp_duration_minutes')
+                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="schedule-config-jp-max" class="mb-2 block text-sm font-medium text-slate-700">Maksimal JP Per Hari</label>
+                        <input
+                            id="schedule-config-jp-max"
+                            type="number"
+                            min="1"
+                            max="24"
+                            wire:model="scheduleConfigForm.jp_per_day_max"
+                            class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        >
+                        @error('scheduleConfigForm.jp_per_day_max')
+                            <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                            <p class="text-sm font-semibold text-slate-900">Jam Istirahat</p>
+                            <p class="mt-1 text-xs text-slate-500">Kosongkan jika tidak ada. Sistem akan melewati interval istirahat saat menghitung jam selesai jadwal.</p>
+
+                            <div class="mt-4 space-y-4">
+                                @foreach ([0, 1] as $breakIndex)
+                                    <div class="grid gap-3 rounded-xl border border-white bg-white px-3 py-3 md:grid-cols-2">
+                                        <div>
+                                            <label for="schedule-config-break-{{ $breakIndex }}-start" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Istirahat {{ $breakIndex + 1 }} Mulai</label>
+                                            <input
+                                                id="schedule-config-break-{{ $breakIndex }}-start"
+                                                type="time"
+                                                wire:model="scheduleConfigForm.breaks.{{ $breakIndex }}.start_time"
+                                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                            >
+                                            @error("scheduleConfigForm.breaks.{$breakIndex}.start_time")
+                                                <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+
+                                        <div>
+                                            <label for="schedule-config-break-{{ $breakIndex }}-end" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Istirahat {{ $breakIndex + 1 }} Selesai</label>
+                                            <input
+                                                id="schedule-config-break-{{ $breakIndex }}-end"
+                                                type="time"
+                                                wire:model="scheduleConfigForm.breaks.{{ $breakIndex }}.end_time"
+                                                class="block w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                            >
+                                            @error("scheduleConfigForm.breaks.{$breakIndex}.end_time")
+                                                <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                        Contoh: mulai 08:00, durasi 30 menit, istirahat 09:00-09:15, mulai JP 1 dan jumlah 3 JP akan menghasilkan 08:00 - 09:45.
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-end">
+                    <button
+                        type="button"
+                        wire:click="closeScheduleConfigModal"
+                        class="inline-flex items-center justify-center rounded-2xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                        Batal
+                    </button>
+
+                    <x-admin.loading-button target="saveScheduleConfig" loading="Menyimpan konfigurasi...">
+                        Simpan Konfigurasi
                     </x-admin.loading-button>
                 </div>
             </form>

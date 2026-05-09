@@ -94,7 +94,7 @@ class InstitutionProfileIndex extends Component
         $institutions = $this->institutions();
         $currentInstitution = $this->currentInstitution();
         $currentPpdbSetting = $currentInstitution
-            ? app(PpdbWebSettingsService::class)->forInstitution($currentInstitution)
+            ? app(PpdbWebSettingsService::class)->forInstitutionOrDefault($currentInstitution)
             : null;
 
         return view('livewire.settings.institution-profile-index', [

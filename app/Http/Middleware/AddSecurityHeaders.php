@@ -18,6 +18,12 @@ class AddSecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        $contentSecurityPolicy = trim((string) config('cendekia.security.content_security_policy', ''));
+
+        if ($contentSecurityPolicy !== '') {
+            $response->headers->set('Content-Security-Policy', $contentSecurityPolicy);
+        }
+
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }

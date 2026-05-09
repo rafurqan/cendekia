@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
+use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
@@ -17,6 +18,8 @@ use App\Models\Student;
 use App\Models\StudentClassroomAssignment;
 use App\Models\StudentGuardian;
 use App\Models\StudentTag;
+use App\Services\MemberCardService;
+use App\Services\MobileAccountProvisioningService;
 use Illuminate\Database\Seeder;
 
 class StudentDummySeeder extends Seeder
@@ -28,11 +31,12 @@ class StudentDummySeeder extends Seeder
         foreach ($this->dummyStudents($references) as $record) {
             $cardNumber = $record['card_number'] ?? null;
             $cardUid = $record['card_uid'] ?? null;
+            $cardPin = $record['card_pin'] ?? null;
             $tagCodes = $record['tag_codes'] ?? [];
             $father = $record['father'] ?? [];
             $mother = $record['mother'] ?? [];
 
-            unset($record['card_number'], $record['card_uid'], $record['tag_codes'], $record['father'], $record['mother']);
+            unset($record['card_number'], $record['card_uid'], $record['card_pin'], $record['tag_codes'], $record['father'], $record['mother']);
 
             $student = Student::query()->updateOrCreate(
                 ['nis' => $record['nis']],
@@ -40,7 +44,8 @@ class StudentDummySeeder extends Seeder
             );
 
             $this->syncClassroomAssignment($student);
-            $this->syncCard($student, $cardNumber, $cardUid);
+            $this->syncCard($student, $cardNumber, $cardUid, $cardPin);
+            app(MobileAccountProvisioningService::class)->sync($student->fresh('memberCard'), RoleName::Student, filled($cardPin));
             $this->syncTags($student, $tagCodes);
             $this->syncGuardian($student, GuardianRelation::Father, $father);
             $this->syncGuardian($student, GuardianRelation::Mother, $mother);
@@ -106,6 +111,7 @@ class StudentDummySeeder extends Seeder
                 'dorm_room_id' => null,
                 'card_number' => '400082938481',
                 'card_uid' => 's1-s2-s3-s4-s5',
+                'card_pin' => env('SEED_MOBILE_PIN', '123456'),
                 'tag_codes' => ['beasiswa'],
                 'father' => [
                     'full_name' => 'Ridwan Ramadhani',
@@ -143,6 +149,7 @@ class StudentDummySeeder extends Seeder
                 'dorm_room_id' => $references['dorm_room_a1_id'],
                 'card_number' => '400082938482',
                 'card_uid' => 's1-s2-s3-s4-s6',
+                'card_pin' => env('SEED_MOBILE_PIN', '123456'),
                 'tag_codes' => ['boarding', 'tahfidz'],
                 'father' => [
                     'full_name' => 'Hendra Maulana',
@@ -160,15 +167,9 @@ class StudentDummySeeder extends Seeder
         ];
     }
 
-    protected function syncCard(Student $student, ?string $cardNumber, ?string $cardUid): void
+    protected function syncCard(Student $student, ?string $cardNumber, ?string $cardUid, ?string $cardPin): void
     {
-        $student->memberCard()->updateOrCreate(
-            [],
-            [
-                'card_number' => (string) $cardNumber,
-                'card_uid' => $cardUid,
-            ],
-        );
+        app(MemberCardService::class)->sync($student, $cardNumber, $cardUid, $cardPin);
     }
 
     /**

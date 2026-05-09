@@ -321,13 +321,28 @@
                         @if ($gallery !== [])
                             <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                 @foreach ($gallery as $upload)
+                                    @php
+                                        $previewUrl = null;
+
+                                        try {
+                                            $previewUrl = $upload->temporaryUrl();
+                                        } catch (\Livewire\Features\SupportFileUploads\FileNotPreviewableException) {
+                                            $previewUrl = null;
+                                        }
+                                    @endphp
                                     <div class="overflow-hidden rounded-2xl border border-dashed border-emerald-300 bg-white shadow-sm">
                                         <div class="aspect-[4/3] overflow-hidden bg-slate-100">
-                                            <img
-                                                src="{{ $upload->temporaryUrl() }}"
-                                                alt="Preview foto baru"
-                                                class="h-full w-full object-cover"
-                                            >
+                                            @if ($previewUrl)
+                                                <img
+                                                    src="{{ $previewUrl }}"
+                                                    alt="Preview foto baru"
+                                                    class="h-full w-full object-cover"
+                                                >
+                                            @else
+                                                <div class="flex h-full items-center justify-center px-4 text-center text-sm font-medium text-slate-500">
+                                                    File belum bisa dipratinjau.
+                                                </div>
+                                            @endif
                                         </div>
                                         <div class="border-t border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
                                             Foto baru, belum disimpan

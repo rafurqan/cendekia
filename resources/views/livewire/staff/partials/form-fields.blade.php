@@ -2,7 +2,17 @@
     <div class="flex flex-col items-center gap-4 text-center">
         @php
             $mediaDisk = config('cendekia.storage.media_disk', 'public');
-            $photoUrl = $photo?->temporaryUrl() ?: ($existingPhotoPath ? \Illuminate\Support\Facades\Storage::disk($mediaDisk)->url($existingPhotoPath) : null);
+            $photoPreviewUrl = null;
+
+            if ($photo) {
+                try {
+                    $photoPreviewUrl = $photo->temporaryUrl();
+                } catch (\Livewire\Features\SupportFileUploads\FileNotPreviewableException) {
+                    $photoPreviewUrl = null;
+                }
+            }
+
+            $photoUrl = $photoPreviewUrl ?: ($existingPhotoPath ? \Illuminate\Support\Facades\Storage::disk($mediaDisk)->url($existingPhotoPath) : null);
         @endphp
 
         <div class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-[2rem] border border-slate-200 bg-white text-slate-300 shadow-sm">

@@ -3,8 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
+use App\Support\Api\ApiResponse;
 use Closure;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,8 +23,6 @@ class EnsureActiveApiUser
             'revoked_at' => now(),
         ]);
 
-        return new JsonResponse([
-            'message' => __('Akun Anda tidak aktif. Silakan hubungi administrator.'),
-        ], Response::HTTP_FORBIDDEN);
+        return ApiResponse::message(__('Akun Anda tidak aktif. Silakan hubungi administrator.'), Response::HTTP_FORBIDDEN);
     }
 }

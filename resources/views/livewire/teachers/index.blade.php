@@ -44,6 +44,17 @@
                 @endcan
             </div>
 
+            <x-admin.excel-actions
+                class="mt-5"
+                title="Import/export data guru"
+                description="Import Excel memakai nomor induk guru sebagai kunci update, lalu mengaitkan guru ke instansi, jenis guru, dan kartu bila kolomnya diisi."
+                :template-href="route('teachers.excel.template')"
+                :export-href="route('teachers.excel.export')"
+                :import-action="route('teachers.excel.import')"
+                input-id="teachers-excel-import"
+                :can-import="auth()->user()?->can(\App\Enums\PermissionName::TeachersCreate->value) && auth()->user()?->can(\App\Enums\PermissionName::TeachersUpdate->value)"
+            />
+
             <x-admin.filter-toolbar>
                 <x-slot:search>
                     <x-admin.search-input

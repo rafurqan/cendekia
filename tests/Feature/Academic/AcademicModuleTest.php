@@ -17,6 +17,7 @@ use App\Livewire\Academic\Overview;
 use App\Livewire\Academic\ReportCardIndex;
 use App\Livewire\Academic\ScheduleIndex;
 use App\Livewire\Academic\SubjectIndex;
+use App\Livewire\Students\Schedule as StudentSchedule;
 use App\Models\AcademicAttendance;
 use App\Models\AcademicReportCard;
 use App\Models\AcademicSchedule;
@@ -29,6 +30,7 @@ use App\Models\Major;
 use App\Models\StaffInstitution;
 use App\Models\StaffProfile;
 use App\Models\Student;
+use App\Models\SubjectOffering;
 use App\Models\Teacher;
 use App\Models\User;
 use Database\Seeders\AcademicModuleSeeder;
@@ -143,6 +145,14 @@ class AcademicModuleTest extends TestCase
             ->assertOk()
             ->assertSee('Rapor Siswa')
             ->assertSeeLivewire(ReportCardIndex::class);
+
+        $student = Student::query()->where('nis', 'SIS-2026-0002')->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->get(route('students.schedule.show', $student))
+            ->assertOk()
+            ->assertSee('Jadwal Siswa')
+            ->assertSeeLivewire(StudentSchedule::class);
     }
 
     public function test_academic_attendance_submenus_open_dedicated_pages(): void
@@ -203,6 +213,19 @@ class AcademicModuleTest extends TestCase
         $template = ClassroomTemplate::query()->where('code', '10-ipa-1')->firstOrFail();
         $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
         $subject = AcademicSubject::query()->where('code', 'MTK')->firstOrFail();
+        $sdInstitution = StaffInstitution::query()->where('code', 'school')->firstOrFail();
+
+        AcademicSubject::query()->create([
+            'institution_id' => $sdInstitution->id,
+            'grade_level_id' => null,
+            'major_id' => null,
+            'code' => 'ZZZ-SD',
+            'name' => 'Zoologi Lokal',
+            'category' => 'MULOK',
+            'weekly_hours' => 2,
+            'sort_order' => 999,
+            'is_active' => false,
+        ]);
 
         $this->actingAs($this->admin);
 
@@ -224,7 +247,12 @@ class AcademicModuleTest extends TestCase
             ->assertSee('Per halaman')
             ->assertSee('Tambah Mata Pelajaran')
             ->assertSee($subject->name)
-            ->assertSee($subject->code);
+            ->assertSee($subject->code)
+            ->assertSeeInOrder(['Zoologi Lokal', 'SD Primanus', 'Bahasa Indonesia'])
+            ->call('setTab', 'offerings')
+            ->assertSee('Daftar Penawaran Mapel')
+            ->assertSee('Kurikulum Merdeka')
+            ->assertSee('JP/Minggu');
     }
 
     public function test_admin_can_create_academic_subject_from_subject_page(): void
@@ -254,10 +282,50 @@ class AcademicModuleTest extends TestCase
             'major_id' => $major->id,
             'code' => 'EKO',
             'name' => 'Ekonomi',
+            'category' => 'WAJIB_NASIONAL',
             'weekly_hours' => 3,
             'sort_order' => 9,
             'is_active' => true,
         ]);
+    }
+
+    public function test_student_schedule_uses_subject_offering_teaching_assignment_and_schedule_entry_flow(): void
+    {
+        $student = Student::query()->where('nis', 'SIS-2026-0002')->firstOrFail();
+        $classroom = Classroom::query()->where('code', '10-ipa-1')->firstOrFail();
+        $subject = AcademicSubject::query()->where('code', 'MTK')->firstOrFail();
+
+        $this->assertDatabaseHas('subject_offerings', [
+            'subject_id' => $subject->id,
+            'grade_level_id' => $classroom->grade_level_id,
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('teaching_assignments', [
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'academic_period_id' => $classroom->academic_period_id,
+        ]);
+        $this->assertDatabaseHas('schedule_entries', [
+            'classroom_id' => $classroom->id,
+            'academic_period_id' => $classroom->academic_period_id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(StudentSchedule::class, ['student' => $student])
+            ->assertSee('Jadwal Siswa')
+            ->assertSee('10 IPA 1')
+            ->assertSee('Matematika')
+            ->assertSee('Muhammad Iqbal')
+            ->assertSee('Ruang 10 IPA 1');
+
+        $this->assertTrue(
+            SubjectOffering::query()
+                ->where('subject_id', $subject->id)
+                ->where('curriculum_id', $classroom->academicPeriod->curriculum_id)
+                ->exists(),
+        );
     }
 
     public function test_attendance_page_separates_student_staff_and_subject_teacher_recaps(): void

@@ -5,9 +5,9 @@ namespace App\Livewire\Students;
 use App\Enums\PermissionName;
 use App\Enums\UserStatus;
 use App\Livewire\Concerns\InteractsWithPerPage;
+use App\Livewire\Concerns\ScopesInstitutionAccess;
 use App\Models\AcademicYear;
 use App\Models\GradeLevel;
-use App\Models\StaffInstitution;
 use App\Models\Student;
 use App\Repositories\StudentRepository;
 use Illuminate\Contracts\View\View;
@@ -18,6 +18,7 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use InteractsWithPerPage;
+    use ScopesInstitutionAccess;
     use WithPagination;
 
     public string $search = '';
@@ -39,10 +40,12 @@ class Index extends Component
 
     public function render(): View
     {
+        $institutionId = $this->effectiveInstitutionFilter($this->institutionFilter);
+
         $studentResult = app(StudentRepository::class)->paginateForManagement(
             search: $this->search,
             status: $this->statusFilter,
-            institutionId: $this->institutionFilter,
+            institutionId: $institutionId,
             academicYearId: $this->academicYearFilter,
             gradeLevelId: $this->gradeLevelFilter,
             page: $this->getPage(),
@@ -51,7 +54,7 @@ class Index extends Component
 
         return view('livewire.students.index', [
             'studentResult' => $studentResult,
-            'institutions' => StaffInstitution::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
+            'institutions' => $this->institutionOptions(),
             'academicYears' => AcademicYear::query()->orderByDesc('is_active')->orderByDesc('start_date')->get(),
             'gradeLevels' => GradeLevel::query()->active()->orderBy('sort_order')->orderBy('name')->get(),
             'statusOptions' => [
@@ -61,10 +64,10 @@ class Index extends Component
             ],
             'perPageOptions' => $this->perPageOptions(),
             'stats' => [
-                'total' => Student::query()->count(),
-                'active' => Student::query()->where('status', UserStatus::Active->value)->count(),
-                'guardian_assigned' => Student::query()->whereHas('guardians')->count(),
-                'card_assigned' => Student::query()->whereHas('memberCard')->count(),
+                'total' => $this->institutionScopedCount(Student::class),
+                'active' => $this->institutionScopedCount(Student::class, fn ($query) => $query->where('status', UserStatus::Active->value)),
+                'guardian_assigned' => $this->institutionScopedCount(Student::class, fn ($query) => $query->whereHas('guardians')),
+                'card_assigned' => $this->institutionScopedCount(Student::class, fn ($query) => $query->whereHas('memberCard')),
             ],
             'tableLoadingTargets' => $this->tableLoadingTargets(),
         ]);

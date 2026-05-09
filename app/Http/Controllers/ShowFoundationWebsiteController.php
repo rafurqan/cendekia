@@ -17,7 +17,7 @@ class ShowFoundationWebsiteController extends Controller
         InstitutionProfileService $institutionProfileService,
         PpdbWebSettingsService $ppdbWebSettingsService,
     ): View {
-        $profile = $foundationProfileService->current();
+        $profile = $foundationProfileService->currentOrDefault();
 
         $institutionProfiles = collect();
 
@@ -35,7 +35,7 @@ class ShowFoundationWebsiteController extends Controller
                     $hasPpdbSettingsTable,
                 ): array {
                     $setting = $hasPpdbSettingsTable
-                        ? $ppdbWebSettingsService->forInstitution($institution)
+                        ? $ppdbWebSettingsService->forInstitutionOrDefault($institution)
                         : new PpdbWebSetting([
                             'institution_id' => $institution->id,
                             'site_title' => $institution->name,
@@ -44,7 +44,7 @@ class ShowFoundationWebsiteController extends Controller
 
                     return [
                         'institution' => $institution,
-                        'institutionProfile' => $institutionProfileService->forInstitution($institution),
+                        'institutionProfile' => $institutionProfileService->forInstitutionOrDefault($institution),
                         'setting' => $setting,
                     ];
                 })

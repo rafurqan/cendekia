@@ -103,7 +103,7 @@ class MasterDataRegistry
             'academic_years' => [
                 'group' => 'Akademik',
                 'label' => 'Tahun Ajaran',
-                'description' => 'Dipakai modul siswa, PPDB, dan akademik. Minimal satu tetap aktif.',
+                'description' => 'Dipakai modul siswa, PPDB, dan akademik. Satu nama tahun ajaran hanya satu record global; tahun berjalan dan persiapan tahun depan boleh sama-sama aktif.',
                 'model' => AcademicYear::class,
                 'search_columns' => ['name'],
                 'order_by' => [['start_date', 'desc']],

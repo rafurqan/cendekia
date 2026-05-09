@@ -14,6 +14,25 @@ use Illuminate\Support\Facades\Storage;
 
 class FoundationProfileService
 {
+    public function currentOrDefault(): FoundationProfile
+    {
+        if (! Schema::hasTable('foundation_profiles')) {
+            return new FoundationProfile([
+                'key' => FoundationProfileDefaults::KEY,
+                ...FoundationProfileDefaults::make(),
+            ]);
+        }
+
+        $profile = FoundationProfile::query()
+            ->where('key', FoundationProfileDefaults::KEY)
+            ->first();
+
+        return $profile?->fresh() ?? new FoundationProfile([
+            'key' => FoundationProfileDefaults::KEY,
+            ...FoundationProfileDefaults::make(),
+        ]);
+    }
+
     public function current(): FoundationProfile
     {
         if (! Schema::hasTable('foundation_profiles')) {

@@ -14,8 +14,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'institution_id',
     'classroom_template_id',
     'academic_year_id',
+    'academic_period_id',
     'grade_level_id',
     'major_id',
+    'room_id',
+    'capacity',
     'code',
     'name',
     'sort_order',
@@ -32,6 +35,7 @@ class Classroom extends Model
     protected function casts(): array
     {
         return [
+            'capacity' => 'integer',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -62,6 +66,14 @@ class Classroom extends Model
     }
 
     /**
+     * @return BelongsTo<AcademicPeriod, $this>
+     */
+    public function academicPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AcademicPeriod::class);
+    }
+
+    /**
      * @return BelongsTo<GradeLevel, $this>
      */
     public function gradeLevel(): BelongsTo
@@ -75,6 +87,14 @@ class Classroom extends Model
     public function major(): BelongsTo
     {
         return $this->belongsTo(Major::class);
+    }
+
+    /**
+     * @return BelongsTo<Room, $this>
+     */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class);
     }
 
     /**
@@ -99,6 +119,30 @@ class Classroom extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(AcademicSchedule::class);
+    }
+
+    /**
+     * @return HasMany<TeachingAssignment, $this>
+     */
+    public function teachingAssignments(): HasMany
+    {
+        return $this->hasMany(TeachingAssignment::class);
+    }
+
+    /**
+     * @return HasMany<ScheduleEntry, $this>
+     */
+    public function scheduleEntries(): HasMany
+    {
+        return $this->hasMany(ScheduleEntry::class);
+    }
+
+    /**
+     * @return HasMany<HomeroomAssignment, $this>
+     */
+    public function homeroomAssignments(): HasMany
+    {
+        return $this->hasMany(HomeroomAssignment::class);
     }
 
     #[Scope]

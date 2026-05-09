@@ -158,13 +158,15 @@
                                         {{ $registration->submitted_at?->format('d M Y H:i') ?? '-' }}
                                     </td>
                                     <td class="px-6 py-4 text-right">
-                                        <button
-                                            type="button"
-                                            wire:click="showDetails('{{ $registration->id }}')"
-                                            class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                                        >
-                                            Lihat Detail
-                                        </button>
+                                        <x-admin.record-actions class="justify-end">
+                                            <x-admin.record-action
+                                                icon="view"
+                                                label="Lihat Detail"
+                                                wire:click="showDetails('{{ $registration->id }}')"
+                                                title="Lihat detail pendaftar"
+                                                aria-label="Lihat detail pendaftar {{ $registration->applicant_name }}"
+                                            />
+                                        </x-admin.record-actions>
                                     </td>
                                 </tr>
                             @empty
@@ -249,7 +251,7 @@
                     </div>
                 </div>
 
-                @if ($canUpdate)
+                @if ($canUpdateStatus)
                     <form wire:submit="updateWorkflow" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
                         <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_auto] lg:items-start">
                             <div>
@@ -448,8 +450,9 @@
                     </section>
                 @endif
 
-                @if ($canUpdate)
+                @if ($canValidatePayment || $canUpdate)
                 <div class="mt-6 grid gap-6 xl:grid-cols-2">
+                    @if ($canValidatePayment)
                     <form wire:submit="updatePayment" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h4 class="text-base font-semibold text-slate-900">Pembayaran PPDB</h4>
                         <p class="mt-1 text-sm text-slate-500">Catat pembayaran per transaksi. Saldo, status pembayaran, dan jurnal finance akan tersinkron otomatis.</p>
@@ -530,7 +533,9 @@
                             </div>
                         </div>
                     </form>
+                    @endif
 
+                    @if ($canUpdate)
                     <form wire:submit="convertToStudent" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h4 class="text-base font-semibold text-slate-900">Konversi Jadi Siswa</h4>
                         <p class="mt-1 text-sm text-slate-500">Pendaftar yang diterima dan pembayarannya selesai bisa langsung dibentuk menjadi data siswa aktif dengan nomor kartu.</p>
@@ -553,6 +558,7 @@
                             <button type="submit" class="mt-4 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700">Jadikan Siswa Aktif</button>
                         @endif
                     </form>
+                    @endif
                 </div>
                 @endif
 
@@ -571,7 +577,12 @@
                                     @php
                                         $value = data_get($selectedRegistration->submitted_data, $field['key']);
                                         $isStoredFile = is_array($value) && filled($value['path'] ?? null);
-                                        $storedFileUrl = $isStoredFile ? $registrationService->storedFileUrl($value) : null;
+                                        $storedFileUrl = $isStoredFile
+                                            ? route('ppdb.applicants.files.show', [
+                                                'registration' => $selectedRegistration,
+                                                'field' => $field['key'],
+                                            ])
+                                            : null;
                                         $displayValue = is_array($value) && array_key_exists('label', $value)
                                             ? $value['label']
                                             : (is_scalar($value) ? (string) $value : null);

@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Controllers\Administration\InvoiceImportTemplateController;
+use App\Http\Controllers\AuditLogs\AuditLogExportController;
+use App\Http\Controllers\BulkData\ClassroomExcelController;
+use App\Http\Controllers\BulkData\StudentExcelController;
+use App\Http\Controllers\BulkData\TeacherExcelController;
 use App\Http\Controllers\Ppdb\PublicRegistrationController;
+use App\Http\Controllers\Ppdb\RegistrationFileController;
 use App\Http\Controllers\Ppdb\ShowPublicWebsiteController;
 use App\Http\Controllers\ShowFoundationWebsiteController;
 use App\Http\Controllers\ShowInstitutionProfileController;
@@ -9,6 +14,7 @@ use App\Models\Classroom;
 use App\Models\StaffProfile;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Services\RecordAccessService;
 use App\Support\MasterData\MasterDataRegistry;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +54,10 @@ Route::middleware(['auth', 'active.user'])->group(function () {
 
             Route::view('data-pendaftar', 'ppdb.applicants.index')
                 ->name('applicants.index');
+
+            Route::get('data-pendaftar/{registration}/files/{field}', RegistrationFileController::class)
+                ->where('field', '[^/]+')
+                ->name('applicants.files.show');
 
             Route::view('pembayaran', 'ppdb.payments.index')
                 ->name('payments.index');
@@ -117,7 +127,29 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:academic.view')
         ->name('academic.classes.index');
 
-    Route::get('academic/classes/{classroom}/students', function (Classroom $classroom) {
+    Route::get('academic/classes/excel/template', [ClassroomExcelController::class, 'template'])
+        ->middleware('can:academic.manage')
+        ->name('academic.classes.excel.template');
+
+    Route::get('academic/classes/excel/export', [ClassroomExcelController::class, 'export'])
+        ->middleware('can:academic.view')
+        ->name('academic.classes.excel.export');
+
+    Route::post('academic/classes/excel/import', [ClassroomExcelController::class, 'import'])
+        ->middleware('can:academic.manage')
+        ->name('academic.classes.excel.import');
+
+    Route::get('academic/classes/{classroom}', function (Classroom $classroom, RecordAccessService $access) {
+        abort_unless($access->canViewClassroom(request()->user(), $classroom), 403);
+
+        return view('academic.class-detail', ['classroom' => $classroom]);
+    })
+        ->middleware('can:academic.view')
+        ->name('academic.classes.show');
+
+    Route::get('academic/classes/{classroom}/students', function (Classroom $classroom, RecordAccessService $access) {
+        abort_unless($access->canViewClassroom(request()->user(), $classroom), 403);
+
         return view('academic.class-students', ['classroom' => $classroom]);
     })
         ->middleware('can:academic.view')
@@ -127,9 +159,21 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:academic.view')
         ->name('academic.subjects.index');
 
+    Route::view('academic/years', 'academic.years')
+        ->middleware('can:academic.view')
+        ->name('academic.years.index');
+
+    Route::view('academic/teaching-assignments', 'academic.teaching-assignments')
+        ->middleware('can:academic.view')
+        ->name('academic.teaching-assignments.index');
+
     Route::view('academic/schedules', 'academic.schedules')
         ->middleware('can:academic.view')
         ->name('academic.schedules.index');
+
+    Route::view('academic/class-promotions', 'academic.class-promotions')
+        ->middleware('can:academic.manage')
+        ->name('academic.class-promotions.index');
 
     Route::view('academic/activity-attendances', 'academic.activity-attendances')
         ->middleware('can:academic.view')
@@ -183,11 +227,47 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:students.create')
         ->name('students.create');
 
-    Route::get('students/{student}/edit', function (Student $student) {
+    Route::get('students/excel/template', [StudentExcelController::class, 'template'])
+        ->middleware('can:students.create')
+        ->name('students.excel.template');
+
+    Route::get('students/excel/export', [StudentExcelController::class, 'export'])
+        ->middleware('can:students.view')
+        ->name('students.excel.export');
+
+    Route::post('students/excel/import', [StudentExcelController::class, 'import'])
+        ->middleware('can:students.create')
+        ->name('students.excel.import');
+
+    Route::view('portal/siswa/jadwal', 'students.schedule')
+        ->name('students.schedule.portal');
+
+    Route::view('portal/guru/jadwal', 'teachers.schedule')
+        ->name('teachers.schedule.portal');
+
+    Route::get('students/{student}/schedule', function (Student $student, RecordAccessService $access) {
+        abort_unless($access->canViewStudent(request()->user(), $student), 403);
+
+        return view('students.schedule', ['student' => $student]);
+    })
+        ->middleware('can:students.view')
+        ->name('students.schedule.show');
+
+    Route::get('students/{student}/edit', function (Student $student, RecordAccessService $access) {
+        abort_unless($access->canManageStudent(request()->user(), $student), 403);
+
         return view('students.edit', ['student' => $student]);
     })
         ->middleware('can:students.update')
         ->name('students.edit');
+
+    Route::get('teachers/{teacher}/schedule', function (Teacher $teacher, RecordAccessService $access) {
+        abort_unless($access->canViewTeacher(request()->user(), $teacher), 403);
+
+        return view('teachers.schedule', ['teacher' => $teacher]);
+    })
+        ->middleware('can:teachers.view')
+        ->name('teachers.schedule.show');
 
     Route::view('teachers', 'teachers.index')
         ->middleware('can:teachers.view')
@@ -197,7 +277,21 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:teachers.create')
         ->name('teachers.create');
 
-    Route::get('teachers/{teacher}/edit', function (Teacher $teacher) {
+    Route::get('teachers/excel/template', [TeacherExcelController::class, 'template'])
+        ->middleware('can:teachers.create')
+        ->name('teachers.excel.template');
+
+    Route::get('teachers/excel/export', [TeacherExcelController::class, 'export'])
+        ->middleware('can:teachers.view')
+        ->name('teachers.excel.export');
+
+    Route::post('teachers/excel/import', [TeacherExcelController::class, 'import'])
+        ->middleware('can:teachers.create')
+        ->name('teachers.excel.import');
+
+    Route::get('teachers/{teacher}/edit', function (Teacher $teacher, RecordAccessService $access) {
+        abort_unless($access->canManageTeacher(request()->user(), $teacher), 403);
+
         return view('teachers.edit', ['teacher' => $teacher]);
     })
         ->middleware('can:teachers.update')
@@ -207,7 +301,9 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         ->middleware('can:staff.create')
         ->name('staff.create');
 
-    Route::get('staff/{staff}/edit', function (StaffProfile $staff) {
+    Route::get('staff/{staff}/edit', function (StaffProfile $staff, RecordAccessService $access) {
+        abort_unless($access->canManageStaffProfile(request()->user(), $staff), 403);
+
         return view('staff.edit', ['staff' => $staff]);
     })
         ->middleware('can:staff.update')
@@ -267,6 +363,10 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     Route::view('audit-logs', 'audit-logs.index')
         ->middleware('can:audit-logs.view')
         ->name('audit-logs.index');
+
+    Route::get('audit-logs/export', AuditLogExportController::class)
+        ->middleware('can:audit-logs.view')
+        ->name('audit-logs.export');
 });
 
 Route::view('profile', 'profile')

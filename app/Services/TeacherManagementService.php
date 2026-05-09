@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\RoleName;
 use App\Events\ActivityOccurred;
 use App\Models\Teacher;
 use Illuminate\Http\UploadedFile;
@@ -24,9 +25,10 @@ class TeacherManagementService
                 $teacher,
                 $attributes['card_number'] ?? null,
                 $attributes['card_uid'] ?? null,
+                $attributes['card_pin'] ?? null,
             );
 
-            $this->syncLinkedUser($teacher);
+            $this->syncLinkedUser($teacher->fresh('memberCard'), filled($attributes['card_pin'] ?? null));
 
             event(new ActivityOccurred(
                 eventName: 'teachers.created',
@@ -64,8 +66,9 @@ class TeacherManagementService
                 $teacher->fresh(),
                 $attributes['card_number'] ?? null,
                 $attributes['card_uid'] ?? null,
+                $attributes['card_pin'] ?? null,
             );
-            $this->syncLinkedUser($teacher->fresh());
+            $this->syncLinkedUser($teacher->fresh('memberCard'), filled($attributes['card_pin'] ?? null));
 
             $freshTeacher = $teacher->fresh(['institution', 'rankGroup', 'educationLevel', 'teacherType', 'memberCard', 'user']);
 
@@ -124,23 +127,8 @@ class TeacherManagementService
         return (string) config('cendekia.storage.media_disk', 'public');
     }
 
-    protected function syncLinkedUser(Teacher $teacher): void
+    protected function syncLinkedUser(Teacher $teacher, bool $createIfMissing = false): void
     {
-        $user = $teacher->user;
-
-        if (! $user) {
-            return;
-        }
-
-        $updates = [
-            'name' => $teacher->full_name,
-            'status' => $teacher->status,
-        ];
-
-        if (filled($teacher->email)) {
-            $updates['email'] = $teacher->email;
-        }
-
-        $user->update($updates);
+        app(MobileAccountProvisioningService::class)->sync($teacher, RoleName::Teacher, $createIfMissing);
     }
 }

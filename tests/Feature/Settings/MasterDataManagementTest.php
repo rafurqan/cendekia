@@ -221,7 +221,7 @@ class MasterDataManagementTest extends TestCase
         ]);
     }
 
-    public function test_activating_academic_year_deactivates_other_years_and_last_active_year_cannot_be_disabled(): void
+    public function test_academic_year_status_can_be_toggled_without_forcing_single_active_year(): void
     {
         $inactiveYear = AcademicYear::query()->where('name', '2025/2026')->firstOrFail();
         $activeYear = AcademicYear::query()->where('name', '2026/2027')->firstOrFail();
@@ -235,14 +235,13 @@ class MasterDataManagementTest extends TestCase
             ->assertSet('bannerStyle', 'success')
             ->call('toggleStatus', $inactiveYear->id)
             ->assertHasNoErrors()
-            ->assertSet('bannerStyle', 'danger')
-            ->assertSee('Tahun ajaran aktif minimal satu.');
+            ->assertSet('bannerStyle', 'success');
 
         $inactiveYear->refresh();
         $activeYear->refresh();
 
-        $this->assertTrue($inactiveYear->is_active);
-        $this->assertFalse($activeYear->is_active);
+        $this->assertFalse($inactiveYear->is_active);
+        $this->assertTrue($activeYear->is_active);
     }
 
     public function test_inactive_selected_institution_stays_available_on_staff_edit_form(): void

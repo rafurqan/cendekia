@@ -10,8 +10,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 #[Fillable([
     'actor_user_id',
+    'institution_id',
     'event_name',
     'category',
+    'severity',
+    'source',
+    'outcome',
     'description',
     'subject_type',
     'subject_id',
@@ -22,7 +26,9 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
     'user_agent',
     'url',
     'method',
+    'request_id',
     'happened_at',
+    'retention_until',
 ])]
 class AuditLog extends Model
 {
@@ -41,6 +47,7 @@ class AuditLog extends Model
             'changes' => 'array',
             'context' => 'array',
             'happened_at' => 'datetime',
+            'retention_until' => 'datetime',
         ];
     }
 

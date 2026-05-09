@@ -42,12 +42,19 @@ class AdminBreadcrumbs
             'finance.transactions.index' => self::moduleTrail('Keuangan', 'Transaksi'),
             'academic.index' => self::moduleTrail('Akademik', 'Ringkasan'),
             'academic.classes.index' => self::moduleTrail('Akademik', 'Kelas'),
+            'academic.classes.show' => [
+                ...self::moduleTrail('Akademik', 'Kelas', route('academic.classes.index', ['tab' => 'instances'], absolute: false)),
+                self::current('Detail Kelas'),
+            ],
             'academic.classes.students' => [
                 ...self::moduleTrail('Akademik', 'Kelas', route('academic.classes.index', ['tab' => 'instances'], absolute: false)),
                 self::current('Penempatan Siswa'),
             ],
+            'academic.years.index' => self::moduleTrail('Akademik', 'Tahun Ajaran'),
             'academic.subjects.index' => self::moduleTrail('Akademik', 'Mata Pelajaran'),
+            'academic.teaching-assignments.index' => self::moduleTrail('Akademik', 'Penugasan Guru'),
             'academic.schedules.index' => self::moduleTrail('Akademik', 'Jadwal'),
+            'academic.class-promotions.index' => self::moduleTrail('Akademik', 'Promosi Kelas'),
             'academic.activity-attendances.index' => self::moduleTrail('Akademik', 'Presensi Kegiatan'),
             'academic.assignments.index' => self::moduleTrail('Akademik', 'Tugas'),
             'academic.calendar.index' => self::moduleTrail('Akademik', 'Kalender Akademik'),
@@ -67,6 +74,10 @@ class AdminBreadcrumbs
                 self::current('Edit Siswa'),
             ],
             'teachers.index' => self::moduleTrail('Anggota', 'Guru'),
+            'teachers.schedule.show' => [
+                ...self::moduleTrail('Anggota', 'Guru', route('teachers.index', absolute: false)),
+                self::current('Jadwal Guru'),
+            ],
             'teachers.create' => [
                 ...self::moduleTrail('Anggota', 'Guru', route('teachers.index', absolute: false)),
                 self::current('Tambah Guru'),

@@ -6,8 +6,12 @@ use App\Models\AcademicAttendance;
 use App\Models\AcademicSchedule;
 use App\Models\AcademicSubject;
 use App\Models\Classroom;
+use App\Models\ScheduleEntry;
+use App\Models\StaffInstitution;
 use App\Models\Teacher;
+use App\Support\Academic\LessonTimeCalculator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -15,60 +19,67 @@ class AcademicScheduleManagementService
 {
     public function save(array $attributes, ?string $scheduleId = null): AcademicSchedule
     {
-        $schedule = $scheduleId
-            ? AcademicSchedule::query()->findOrFail($scheduleId)
-            : new AcademicSchedule;
+        return DB::transaction(function () use ($attributes, $scheduleId): AcademicSchedule {
+            $schedule = $scheduleId
+                ? AcademicSchedule::query()->findOrFail($scheduleId)
+                : new AcademicSchedule;
 
-        $classroom = Classroom::query()
-            ->with(['institution', 'academicYear', 'gradeLevel', 'major'])
-            ->findOrFail($attributes['classroom_id']);
+            $classroom = Classroom::query()
+                ->with(['institution', 'academicYear', 'gradeLevel', 'major'])
+                ->findOrFail($attributes['classroom_id']);
 
-        $subject = $this->resolveCompatibleSubject($classroom, (string) $attributes['academic_subject_id']);
-        $teacherId = blank($attributes['teacher_id'] ?? null)
-            ? null
-            : (string) $attributes['teacher_id'];
-        $startTime = $this->normalizeTime((string) $attributes['start_time']);
-        $endTime = $this->normalizeTime((string) $attributes['end_time']);
-        $dayOfWeek = (int) $attributes['day_of_week'];
+            $subject = $this->resolveCompatibleSubject($classroom, (string) $attributes['academic_subject_id']);
+            $teacherId = blank($attributes['teacher_id'] ?? null)
+                ? null
+                : (string) $attributes['teacher_id'];
+            $attributes = $this->withComputedTimes($attributes, $classroom->institution);
+            $startTime = $this->normalizeTime((string) $attributes['start_time']);
+            $endTime = $this->normalizeTime((string) $attributes['end_time']);
+            $dayOfWeek = (int) $attributes['day_of_week'];
 
-        if ($teacherId !== null) {
-            $this->ensureTeacherBelongsToInstitution($teacherId, (string) $classroom->institution_id);
-        }
+            if ($teacherId !== null) {
+                $this->ensureTeacherBelongsToInstitution($teacherId, (string) $classroom->institution_id);
+            }
 
-        $this->ensureNoClassroomConflict(
-            classroomId: (string) $classroom->id,
-            dayOfWeek: $dayOfWeek,
-            startTime: $startTime,
-            endTime: $endTime,
-            ignoreScheduleId: $scheduleId,
-        );
+            $this->ensureNoClassroomConflict(
+                classroomId: (string) $classroom->id,
+                dayOfWeek: $dayOfWeek,
+                startTime: $startTime,
+                endTime: $endTime,
+                ignoreScheduleId: $scheduleId,
+            );
 
-        $this->ensureNoTeacherConflict(
-            teacherId: $teacherId,
-            dayOfWeek: $dayOfWeek,
-            startTime: $startTime,
-            endTime: $endTime,
-            ignoreScheduleId: $scheduleId,
-        );
+            $this->ensureNoTeacherConflict(
+                teacherId: $teacherId,
+                dayOfWeek: $dayOfWeek,
+                startTime: $startTime,
+                endTime: $endTime,
+                ignoreScheduleId: $scheduleId,
+            );
 
-        $schedule->fill([
-            'institution_id' => $classroom->institution_id,
-            'academic_year_id' => $classroom->academic_year_id,
-            'classroom_id' => $classroom->id,
-            'academic_subject_id' => $subject->id,
-            'teacher_id' => $teacherId,
-            'day_of_week' => $dayOfWeek,
-            'start_time' => $startTime,
-            'end_time' => $endTime,
-            'room' => $this->nullableSquish($attributes['room'] ?? null),
-            'notes' => $this->nullableTrim($attributes['notes'] ?? null),
-            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
-            'is_active' => (bool) ($attributes['is_active'] ?? true),
-        ]);
+            $schedule->fill([
+                'institution_id' => $classroom->institution_id,
+                'academic_year_id' => $classroom->academic_year_id,
+                'classroom_id' => $classroom->id,
+                'academic_subject_id' => $subject->id,
+                'teacher_id' => $teacherId,
+                'day_of_week' => $dayOfWeek,
+                'start_slot_number' => (int) ($attributes['start_slot_number'] ?? 1),
+                'jp_count' => (int) ($attributes['jp_count'] ?? 1),
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'room' => $this->nullableSquish($attributes['room'] ?? null),
+                'notes' => $this->nullableTrim($attributes['notes'] ?? null),
+                'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+                'is_active' => (bool) ($attributes['is_active'] ?? true),
+            ]);
 
-        $schedule->save();
+            $schedule->save();
 
-        return $schedule->fresh($this->relations());
+            app(AcademicPlanningService::class)->syncScheduleEntryFromLegacy($schedule);
+
+            return $schedule->fresh($this->relations());
+        });
     }
 
     public function toggleStatus(string $scheduleId): AcademicSchedule
@@ -78,6 +89,10 @@ class AcademicScheduleManagementService
         $schedule->update([
             'is_active' => ! $schedule->is_active,
         ]);
+
+        ScheduleEntry::query()
+            ->where('legacy_academic_schedule_id', $schedule->id)
+            ->update(['is_active' => (bool) $schedule->is_active]);
 
         return $schedule->fresh($this->relations());
     }
@@ -122,6 +137,10 @@ class AcademicScheduleManagementService
                 'scheduleDelete' => $resolution['message'],
             ]);
         }
+
+        ScheduleEntry::query()
+            ->where('legacy_academic_schedule_id', $schedule->id)
+            ->delete();
 
         $schedule->delete();
     }
@@ -261,6 +280,32 @@ class AcademicScheduleManagementService
         }
 
         return substr($normalized, 0, 8);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function withComputedTimes(array $attributes, StaffInstitution $institution): array
+    {
+        $startSlotNumber = (int) ($attributes['start_slot_number'] ?? 1);
+        $jpCount = (int) ($attributes['jp_count'] ?? 1);
+        $maxJp = max(1, (int) ($institution->jp_per_day_max ?? 10));
+
+        if ($startSlotNumber < 1 || $jpCount < 1 || ($startSlotNumber + $jpCount - 1) > $maxJp) {
+            throw ValidationException::withMessages([
+                'scheduleForm.jp_count' => 'Jumlah JP melewati batas maksimal JP harian instansi.',
+            ]);
+        }
+
+        $times = app(LessonTimeCalculator::class)->formattedRange($institution, $startSlotNumber, $jpCount);
+
+        $attributes['start_time'] = $times['start_time'].':00';
+        $attributes['end_time'] = $times['end_time'].':00';
+        $attributes['start_slot_number'] = $startSlotNumber;
+        $attributes['jp_count'] = $jpCount;
+
+        return $attributes;
     }
 
     protected function nullableTrim(mixed $value): ?string

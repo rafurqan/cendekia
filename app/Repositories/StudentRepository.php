@@ -19,17 +19,13 @@ class StudentRepository extends EloquentRepository
     ): PaginatedResult {
         $query = Student::query()
             ->with([
-                'institution',
-                'academicYear',
-                'gradeLevel',
-                'classroom',
-                'major',
-                'dormRoom',
-                'memberCard',
-                'tags',
-                'classroomAssignments.classroom',
-                'guardians.parentProfile.occupation',
-                'user',
+                'institution:id,name',
+                'academicYear:id,name',
+                'gradeLevel:id,name',
+                'classroom:id,name',
+                'major:id,name',
+                'memberCard:id,cardable_type,cardable_id,card_number',
+                'tags:id,name,color',
             ])
             ->when($search !== '', function ($builder) use ($search): void {
                 $builder->where(function ($studentQuery) use ($search): void {

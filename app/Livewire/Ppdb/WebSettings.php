@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\FileNotPreviewableException;
 use Livewire\WithFileUploads;
 
 class WebSettings extends Component
@@ -1318,8 +1319,8 @@ class WebSettings extends Component
 
     public function getLogoPreviewUrlProperty(): ?string
     {
-        if ($this->profileLogo && method_exists($this->profileLogo, 'temporaryUrl')) {
-            return $this->profileLogo->temporaryUrl();
+        if ($previewUrl = $this->temporaryPreviewUrl($this->profileLogo)) {
+            return $previewUrl;
         }
 
         if ($this->profileExistingLogoPath === null) {
@@ -1331,8 +1332,8 @@ class WebSettings extends Component
 
     public function getHomepageStepFormImagePreviewUrlProperty(): ?string
     {
-        if ($this->homepageStepIllustrationImage && method_exists($this->homepageStepIllustrationImage, 'temporaryUrl')) {
-            return $this->homepageStepIllustrationImage->temporaryUrl();
+        if ($previewUrl = $this->temporaryPreviewUrl($this->homepageStepIllustrationImage)) {
+            return $previewUrl;
         }
 
         $path = $this->homepageStepForm['illustration_path'] ?? null;
@@ -1342,8 +1343,8 @@ class WebSettings extends Component
 
     public function getRequirementBlockImagePreviewUrlProperty(): ?string
     {
-        if ($this->requirementBlockImage && method_exists($this->requirementBlockImage, 'temporaryUrl')) {
-            return $this->requirementBlockImage->temporaryUrl();
+        if ($previewUrl = $this->temporaryPreviewUrl($this->requirementBlockImage)) {
+            return $previewUrl;
         }
 
         $path = $this->requirementBlockForm['image_path'] ?? null;
@@ -1353,13 +1354,26 @@ class WebSettings extends Component
 
     public function getInformationBlockImagePreviewUrlProperty(): ?string
     {
-        if ($this->informationBlockImage && method_exists($this->informationBlockImage, 'temporaryUrl')) {
-            return $this->informationBlockImage->temporaryUrl();
+        if ($previewUrl = $this->temporaryPreviewUrl($this->informationBlockImage)) {
+            return $previewUrl;
         }
 
         $path = $this->informationBlockForm['image_path'] ?? null;
 
         return filled($path) ? Storage::disk($this->mediaDisk())->url((string) $path) : null;
+    }
+
+    protected function temporaryPreviewUrl(mixed $file): ?string
+    {
+        if (! is_object($file) || ! method_exists($file, 'temporaryUrl')) {
+            return null;
+        }
+
+        try {
+            return $file->temporaryUrl();
+        } catch (FileNotPreviewableException) {
+            return null;
+        }
     }
 
     protected function loadSetting(): void

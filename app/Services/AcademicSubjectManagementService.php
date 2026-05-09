@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AcademicSubject;
+use App\Models\SubjectOffering;
 
 class AcademicSubjectManagementService
 {
@@ -18,6 +19,8 @@ class AcademicSubjectManagementService
             'major_id' => $this->nullableString($attributes['major_id'] ?? null),
             'code' => str($attributes['code'])->trim()->upper()->toString(),
             'name' => str($attributes['name'])->squish()->toString(),
+            'category' => $attributes['category'] ?? 'WAJIB_NASIONAL',
+            'description' => $this->nullableString($attributes['description'] ?? null),
             'weekly_hours' => (int) ($attributes['weekly_hours'] ?? 0),
             'sort_order' => (int) ($attributes['sort_order'] ?? 0),
             'is_active' => (bool) ($attributes['is_active'] ?? true),
@@ -26,6 +29,27 @@ class AcademicSubjectManagementService
         $subject->save();
 
         return $subject->fresh(['institution', 'gradeLevel', 'major']);
+    }
+
+    public function saveOffering(array $attributes, ?string $offeringId = null): SubjectOffering
+    {
+        $offering = $offeringId
+            ? SubjectOffering::query()->findOrFail($offeringId)
+            : new SubjectOffering;
+
+        $offering->fill([
+            'subject_id' => $attributes['subject_id'],
+            'curriculum_id' => $attributes['curriculum_id'],
+            'grade_level_id' => $attributes['grade_level_id'],
+            'major_id' => $this->nullableString($attributes['major_id'] ?? null),
+            'academic_period_id' => $this->nullableString($attributes['academic_period_id'] ?? null),
+            'weekly_jp' => (int) ($attributes['weekly_jp'] ?? 0),
+            'is_active' => (bool) ($attributes['is_active'] ?? true),
+        ]);
+
+        $offering->save();
+
+        return $offering->fresh(['subject', 'curriculum', 'gradeLevel', 'major', 'academicPeriod']);
     }
 
     public function toggleStatus(string $subjectId): AcademicSubject
